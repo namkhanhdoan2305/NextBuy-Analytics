@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Jupyter / Notebooks
+.ipynb_checkpoints/
+
+# Data & Cache (raw data is loaded directly from Kaggle)
+/data/
+*.csv
+*.parquet
+*.pkl
+
+# Generated results (keep .gitkeep)
+results/*
+!results/.gitkeep
+
+# OS
+.DS_Store
