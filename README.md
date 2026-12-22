@@ -57,5 +57,37 @@ Reading notes:
 - Figure 06 explains runtime but does not measure it. It covers single items and candidate pairs
   only. The FP-tree panel shows compression; the CSV also has the number of nodes.
 
+## Algorithms
+Each algorithm is a module `src/algorithms/<name>.py` with a function of the same name:
+```python
+fpgrowth(baskets: list[list[int]], min_support: float, max_len: int | None = None) -> dict[frozenset[int], int]
+```
+It returns every frequent itemset (single items included) with its count. Use
+`src.algorithms.min_count` for the threshold, so all algorithms agree on it. The experiments
+find a module by its name (`apriori`, `fpgrowth`, `eclat`) and skip any not yet written.
+
+## Experiments
+After preprocessing, from the repository root. Settings are in `configs/experiments.toml`.
+```bash
+python -m src.experiments.benchmark --pilot   # quick check: smallest sample, one repeat
+python -m src.experiments.benchmark           # RQ1
+python -m src.experiments.rules               # RQ2
+python -m src.experiments.evaluate            # RQ3
+```
+Each writes CSV files to `results/experiments` (`--output` to change it):
+
+| Script | Files | Content |
+|---|---|---|
+| `benchmark` | `benchmark.csv`, `benchmark_summary.csv` | Runtime and peak memory per algorithm, level, sample size and `min_support` |
+| `rules` | `rules_{level}.csv`, `itemsets_{level}.csv`, `rules_summary.csv` | Rules from `mine` with support, confidence and lift, with names |
+| `evaluate` | `evaluation_valid.csv`, `evaluation_test.csv` | Hit, precision and recall@K of rule-based recommendations against a popularity baseline |
+
+Notes:
+- `benchmark` runs each measurement in a fresh process, kills it after `timeout_seconds`, and
+  then skips larger samples and lower supports for that algorithm. Memory is measured on Linux
+  only. It warns if two algorithms find different numbers of itemsets on the same input.
+- `evaluate` shows the first half of each basket in cart order and hides the rest. It chooses
+  `min_support` and `min_confidence` on `valid`, then runs `test` once with those choices.
+
 ## Tests
 Run the tests with `python -m pytest tests`.

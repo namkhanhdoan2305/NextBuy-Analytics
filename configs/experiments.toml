@@ -1,0 +1,35 @@
+# Experiment settings, read by src/experiments/*.py
+# Support values are shares of baskets. Each level has its own grid: aisles are far denser
+# than products (about 134 aisles against about 50k products).
+
+[benchmark]  # RQ1: python -m src.experiments.benchmark
+# Algorithms whose module does not exist yet are skipped with a message.
+algorithms = ["apriori", "fpgrowth", "eclat"]
+levels = ["aisle", "product"]
+# Every {level}_bench_<n>.pkl in the cache is used; --sizes picks a subset.
+min_supports = { aisle = [0.05, 0.02, 0.01, 0.005], product = [0.01, 0.005, 0.002, 0.001] }
+repeats = 3
+# Wall-clock limit per run, loading included. After a timeout or a crash, the same algorithm
+# skips every larger sample and every lower support at that level: they would fail too.
+timeout_seconds = 600
+
+[rules]  # RQ2: python -m src.experiments.rules
+algorithm = "fpgrowth"
+min_support = { aisle = 0.01, product = 0.001 }
+min_confidence = 0.1
+max_len = 3          # itemset size limit, so rules have at most 2 items on the left
+max_consequent = 1   # items on the right of a rule
+top = 20             # rules printed per level, by lift
+
+[evaluation]  # RQ3: python -m src.experiments.evaluate
+algorithm = "fpgrowth"
+# Share of each basket, in add-to-cart order, shown to the recommender. The rest is hidden
+# and must be guessed. At least one item is shown and at least one hidden.
+known_share = 0.5
+# Grid searched on `valid`. Each method keeps, for each K, the pair that scores best on
+# `select_metric`; only those pairs are run on `test`.
+min_supports = { aisle = [0.02, 0.01, 0.005], product = [0.002, 0.001, 0.0005] }
+min_confidences = [0.05, 0.1, 0.2]
+ks = [5, 10]
+select_metric = "recall"   # hit, precision or recall
+max_len = 3

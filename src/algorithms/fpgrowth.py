@@ -24,11 +24,12 @@ look up the support of any antecedent.
 """
 
 import argparse
-import math
 import time
 from collections import Counter
 from itertools import combinations
 from pathlib import Path
+
+from src.algorithms import min_count
 
 Itemsets = dict[frozenset[int], int]
 Weighted = list[tuple[tuple[int, ...], int]]
@@ -42,14 +43,6 @@ class _Node:
         self.count = 0
         self.parent = parent
         self.children: dict[int, _Node] = {}
-
-
-def min_count(min_support: float, n: int) -> int:
-    """Smallest count that reaches `min_support` among `n` baskets (at least 1)."""
-    if not 0 < min_support <= 1:
-        raise ValueError(f"min_support must be in (0, 1], got {min_support}")
-    # The tolerance stops 0.07 * 100 = 7.000000000000001 from excluding a count of 7.
-    return max(1, math.ceil(min_support * n - 1e-9))
 
 
 def _build_tree(weighted: Weighted, threshold: int) -> tuple[_Node, dict[int, int], dict[int, list[_Node]]]:
