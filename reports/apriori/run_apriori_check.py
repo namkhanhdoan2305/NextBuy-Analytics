@@ -12,6 +12,7 @@ Outputs (written to --output, default results/apriori):
     aisle_rules_top50.csv      top 50 RQ2 rules by lift with names
     aisle_evaluation_valid.csv full RQ3 grid results on aisle valid split
     aisle_evaluation_test.csv  final RQ3 results on aisle test split (vs popularity baseline)
+    work_20000.csv             Apriori internal work counters (candidates, scans) on bench_20000
 """
 
 import argparse
@@ -701,12 +702,65 @@ def run_aisle_rules_and_eval(cache: Path, out: Path) -> None:
     print(f"Saved {out / 'aisle_evaluation_test.csv'}", flush=True)
 
 
+def run_work(cache: Path, out: Path) -> int:
+    from src.algorithms.apriori import mine
+
+    fields = [
+        "level",
+        "sample",
+        "min_support",
+        "min_count",
+        "seconds",
+        "itemsets",
+        "longest",
+        "candidates",
+        "scans",
+    ]
+    rows: list[dict] = []
+    print("\n[Work] Counting Apriori candidates and scans on bench_20000 (origin/main interface):", flush=True)
+    for level, supports in SUPPORTS.items():
+        path = cache / f"{level}_bench_20000.pkl"
+        if not path.is_file():
+            print(f"Skipping work counters for {level}: {path} not found", flush=True)
+            continue
+        baskets = load_baskets(path)
+        n = len(baskets)
+        for support in supports:
+            mc = min_count(support, n)
+            work: Counter = Counter()
+            start = time.perf_counter()
+            result = mine(baskets, mc, work)
+            elapsed = time.perf_counter() - start
+            row = {
+                "level": level,
+                "sample": n,
+                "min_support": support,
+                "min_count": mc,
+                "seconds": round(elapsed, 4),
+                "itemsets": len(result),
+                "longest": max(map(len, result), default=0),
+                "candidates": work["candidates"],
+                "scans": work["scans"],
+            }
+            rows.append(row)
+            print(
+                f"  {level:7} n={n:<6} s={support:<6} mc={mc:<5} "
+                f"sec={row['seconds']:<7} items={row['itemsets']:<6} "
+                f"longest={row['longest']} candidates={row['candidates']:<7} scans={row['scans']}",
+                flush=True,
+            )
+    if rows:
+        write_csv(out / "work_20000.csv", fields, rows)
+        print(f"Saved {out / 'work_20000.csv'}", flush=True)
+    return len(rows)
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Check Apriori exactness, RQ2 rules, and RQ3 evaluation.")
+    parser = argparse.ArgumentParser(description="Check Apriori exactness, RQ2 rules, RQ3 evaluation, and work counters.")
     parser.add_argument("--cache", type=Path, default=KAGGLE_OUTPUT)
     parser.add_argument("--output", type=Path, default=REPO_ROOT / "results" / "apriori")
     parser.add_argument("--timeout", type=float, default=600.0)
-    parser.add_argument("--section", choices=("all", "grid", "eval"), default="all")
+    parser.add_argument("--section", choices=("all", "grid", "eval", "work"), default="all")
     args = parser.parse_args()
 
     print(
@@ -721,12 +775,16 @@ def main() -> None:
     any_mismatch = False
     any_failure = False
     grid_rows = 0
+    work_rows = 0
 
     if args.section in ("all", "grid"):
         any_mismatch, any_failure, grid_rows = run_grid(args.cache, args.output, args.timeout)
 
     if args.section in ("all", "eval"):
         run_aisle_rules_and_eval(args.cache, args.output)
+
+    if args.section in ("all", "work"):
+        work_rows = run_work(args.cache, args.output)
 
     if any_mismatch:
         print("PYFIM MISMATCH DETECTED.", flush=True)
@@ -736,6 +794,9 @@ def main() -> None:
         sys.exit(1)
     if args.section == "grid" and grid_rows == 0:
         print("No benchmark files processed.", flush=True)
+        sys.exit(1)
+    if args.section == "work" and work_rows == 0:
+        print("No bench_20000 files processed.", flush=True)
         sys.exit(1)
     print("\nALL REQUESTED SECTIONS COMPLETED CLEANLY.", flush=True)
 

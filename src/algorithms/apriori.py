@@ -1,11 +1,16 @@
 """Apriori (Agrawal & Srikant, 1994): level-wise frequent itemsets with candidate pruning.
 
+Supports both repository interfaces:
+    - `apriori(baskets, min_support, max_len=None)` (relative support, used by huyhung)
+    - `mine(baskets, min_count, work=None)` (absolute count + work counters, used by main)
+
 Usage (from the repository root, after src.data.preprocess):
     python -m src.algorithms.apriori --baskets <cache>/aisle_bench_20000.pkl --min-support 0.01
 
 As a library:
-    from src.algorithms.apriori import apriori
+    from src.algorithms.apriori import apriori, mine
     itemsets = apriori(baskets, min_support=0.01)   # {frozenset({24, 83}): 5321, ...}
+    itemsets = mine(baskets, min_count=200)
     support = itemsets[frozenset({24, 83})] / len(baskets)
 
 Steps:
@@ -59,6 +64,9 @@ def _generate_candidates(prev: list[tuple[int, ...]]) -> list[tuple[int, ...]]:
     return candidates
 
 
+join_and_prune = _generate_candidates
+
+
 def _build_trie(
     candidates: list[tuple[int, ...]],
 ) -> tuple[dict[int, Any], list[tuple[tuple[int, ...], dict[int, int], int]]]:
@@ -97,25 +105,33 @@ def _count_basket(
             _count_basket(child, items, i + 1, remaining - 1, weight)
 
 
-def apriori(baskets: list[list[int]], min_support: float, max_len: int | None = None) -> Itemsets:
-    """Return {itemset: count} for every itemset in at least `min_support` of `baskets`.
-
-    baskets      one list of item ids per order; repeated ids within a basket count once
-    min_support  share of baskets, in (0, 1]; the count threshold is min_count(min_support, n)
-    max_len      largest itemset size to return (None: no limit)
-    """
-    if max_len is not None and max_len < 1:
-        raise ValueError(f"max_len must be at least 1, got {max_len}")
-    threshold = min_count(min_support, len(baskets))
+def _mine_counts(
+    baskets: list[list[int]],
+    threshold: int,
+    max_len: int | None = None,
+    work: Counter | None = None,
+) -> Itemsets:
+    """Core Apriori loop taking an absolute count threshold and optional `work` counter."""
+    if not baskets:
+        return {}
 
     # L1: count distinct items per basket.
     counts: Counter[int] = Counter()
     for basket in baskets:
         counts.update(set(basket))
+    if work is not None:
+        work["candidates"] += len(counts)
+        work["scans"] += 1
     frequent_items = {item for item, count in counts.items() if count >= threshold}
     out: Itemsets = {frozenset((item,)): counts[item] for item in frequent_items}
     if len(frequent_items) < 2 or max_len == 1:
         return out
+
+    # L2: every pair of frequent 1-items is a candidate (none can be pruned).
+    if work is not None:
+        n_freq = len(frequent_items)
+        work["candidates"] += n_freq * (n_freq - 1) // 2
+        work["scans"] += 1
 
     # Reduce baskets to sorted frequent items and merge identical reduced baskets.
     merged: Counter[tuple[int, ...]] = Counter()
@@ -127,7 +143,6 @@ def apriori(baskets: list[list[int]], min_support: float, max_len: int | None = 
         return out
     weighted: Weighted = list(merged.items())
 
-    # L2: every pair of frequent 1-items is a candidate; count pairs directly.
     pair_counts: Counter[tuple[int, int]] = Counter()
     for items, weight in weighted:
         if weight == 1:
@@ -148,6 +163,9 @@ def apriori(baskets: list[list[int]], min_support: float, max_len: int | None = 
         candidates = _generate_candidates(prev)
         if not candidates:
             break
+        if work is not None:
+            work["candidates"] += len(candidates)
+            work["scans"] += 1
         weighted = [(items, weight) for items, weight in weighted if len(items) >= k]
         if not weighted:
             break
@@ -164,6 +182,30 @@ def apriori(baskets: list[list[int]], min_support: float, max_len: int | None = 
         k += 1
 
     return out
+
+
+def apriori(baskets: list[list[int]], min_support: float, max_len: int | None = None) -> Itemsets:
+    """Return {itemset: count} for every itemset in at least `min_support` of `baskets`.
+
+    baskets      one list of item ids per order; repeated ids within a basket count once
+    min_support  share of baskets, in (0, 1]; the count threshold is min_count(min_support, n)
+    max_len      largest itemset size to return (None: no limit)
+    """
+    if max_len is not None and max_len < 1:
+        raise ValueError(f"max_len must be at least 1, got {max_len}")
+    threshold = min_count(min_support, len(baskets))
+    return _mine_counts(baskets, threshold, max_len=max_len, work=None)
+
+
+def mine(baskets: list[list[int]], min_count: int, work: Counter | None = None) -> Itemsets:
+    """Return {itemset: count}. `work` receives the number of candidates and of data scans.
+
+    Matches the `origin/main` registry interface:
+        apriori.mine(baskets, min_count, work) -> dict[frozenset[int], int]
+    """
+    if min_count < 1:
+        raise ValueError(f"min_count must be at least 1, got {min_count}")
+    return _mine_counts(baskets, min_count, max_len=None, work=work)
 
 
 def main() -> None:

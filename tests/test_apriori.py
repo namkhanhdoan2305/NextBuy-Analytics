@@ -5,7 +5,7 @@ from itertools import combinations
 import pytest
 
 from src.algorithms import available, load, min_count
-from src.algorithms.apriori import _generate_candidates, apriori
+from src.algorithms.apriori import _generate_candidates, apriori, join_and_prune, mine
 
 
 def brute_force(baskets, threshold, max_len=None):
@@ -18,6 +18,47 @@ def brute_force(baskets, threshold, max_len=None):
     return {s: c for s, c in counts.items() if c >= threshold}
 
 
+def reference_mine(baskets, threshold):
+    """Reference level-wise Apriori matching origin/main semantics for both output and `work`."""
+    work = Counter()
+    if not baskets:
+        return {}, work
+    counts = Counter()
+    for basket in baskets:
+        counts.update(set(basket))
+    work["candidates"] += len({item for basket in baskets for item in basket})
+    work["scans"] += 1
+    singles = {item: c for item, c in counts.items() if c >= threshold}
+    result = {frozenset({item}): c for item, c in singles.items()}
+    reduced = [sorted({item for item in basket if item in singles}) for basket in baskets]
+    level = sorted((item,) for item in singles)
+    while True:
+        known = set(level)
+        candidates = []
+        for i, left in enumerate(level):
+            for right in level[i + 1 :]:
+                if left[:-1] != right[:-1]:
+                    break
+                cand = (*left, right[-1])
+                if all(subset in known for subset in combinations(cand, len(left))):
+                    candidates.append(cand)
+        if not candidates:
+            break
+        work["candidates"] += len(candidates)
+        work["scans"] += 1
+        cand_counts = Counter()
+        cand_set = set(candidates)
+        k = len(candidates[0])
+        for basket in reduced:
+            if len(basket) >= k:
+                for combo in combinations(basket, k):
+                    if combo in cand_set:
+                        cand_counts[combo] += 1
+        level = [c for c in candidates if cand_counts[c] >= threshold]
+        result.update((frozenset(c), cand_counts[c]) for c in level)
+    return result, work
+
+
 def random_baskets(seed, n, n_items, max_size):
     rng = random.Random(seed)
     weights = [1 / (i + 1) for i in range(n_items)]
@@ -26,6 +67,20 @@ def random_baskets(seed, n, n_items, max_size):
 
 # Han, Pei & Kamber, "Data Mining: Concepts and Techniques", table 6.1 (I1..I5 -> 1..5).
 TEXTBOOK = [[1, 2, 5], [2, 4], [2, 3], [1, 2, 4], [1, 3], [2, 3], [1, 3], [1, 2, 3, 5], [1, 2, 3]]
+
+# Worked example from origin/main:docs/thuat-toan-luat-ket-hop.md (A..E -> 1..5).
+EXAMPLE = [[1, 2, 3], [1, 2], [1, 3, 4], [2, 3, 4], [1, 2, 3, 5]]
+EXAMPLE_FREQUENT = {
+    frozenset({1}): 4,
+    frozenset({2}): 4,
+    frozenset({3}): 4,
+    frozenset({4}): 2,
+    frozenset({1, 2}): 3,
+    frozenset({1, 3}): 3,
+    frozenset({2, 3}): 3,
+    frozenset({3, 4}): 2,
+    frozenset({1, 2, 3}): 2,
+}
 
 
 def test_textbook_example():
@@ -98,6 +153,8 @@ def test_min_count_and_validation():
         apriori(TEXTBOOK, 0.5, max_len=0)
     with pytest.raises(ValueError):
         apriori(TEXTBOOK, 0.0)
+    with pytest.raises(ValueError):
+        mine(TEXTBOOK, 0)
 
 
 def test_registry_load():
@@ -112,3 +169,54 @@ def test_matches_pyfim():
     # Negative supp is an absolute count in pyfim; target "s" lists all frequent itemsets.
     expected = {frozenset(s): c for s, c in fim.apriori(baskets, target="s", supp=-threshold, zmin=1)}
     assert apriori(baskets, 0.01) == expected
+
+
+# --- origin/main `mine(baskets, min_count, work)` interface tests ---
+
+
+def test_mine_worked_example():
+    assert mine(EXAMPLE, 2) == EXAMPLE_FREQUENT
+
+
+def test_mine_work_counts_candidates_after_pruning():
+    work = Counter()
+    mine(EXAMPLE, 2, work)
+    # 5 single items, 6 pairs of the 4 frequent items, then (1, 2, 3) only.
+    assert work == {"candidates": 12, "scans": 3}
+
+
+def test_mine_prunes_candidate_with_infrequent_subset():
+    work = Counter()
+    mine([[1, 2], [1, 2], [1, 3], [1, 3], [2, 3]], 2, work)
+    assert work == {"candidates": 6, "scans": 2}
+
+
+def test_mine_matches_reference_work_on_random_baskets():
+    edge_cases = [
+        ([], 1),
+        ([[], []], 1),
+        ([[1], [1], [2], [2]], 2),
+        (EXAMPLE, len(EXAMPLE) + 1),
+    ]
+    for baskets, threshold in edge_cases:
+        work = Counter()
+        result = mine(baskets, threshold, work)
+        expected, expected_work = reference_mine(baskets, threshold)
+        assert result == expected
+        assert work == expected_work
+
+    for seed in range(10):
+        baskets = random_baskets(seed, n=80, n_items=10, max_size=6)
+        for threshold in (3, 6, 12, 81):
+            work = Counter()
+            result = mine(baskets, threshold, work)
+            expected, expected_work = reference_mine(baskets, threshold)
+            assert result == expected
+            assert work == expected_work
+
+
+def test_mine_agrees_with_apriori():
+    assert join_and_prune([(1,), (2,), (3,)]) == [(1, 2), (1, 3), (2, 3)]
+    baskets = random_baskets(5, n=200, n_items=12, max_size=7)
+    for support in (0.02, 0.05, 0.1):
+        assert mine(baskets, min_count(support, len(baskets))) == apriori(baskets, support)

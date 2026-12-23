@@ -3,9 +3,13 @@
 > Do `.gitignore` loại trừ `*.csv`, `*.pkl`, `/data/` và `results/*`, toàn bộ bảng số liệu được lưu trực tiếp trong báo cáo này. Script tái tạo kết quả nằm tại `reports/apriori/run_apriori_check.py` (ghi CSV vào `results/apriori/`).
 
 ## 1. Phạm vi
-- Triển khai thuật toán **Apriori** (`src/algorithms/apriori.py`) bằng Python thuần theo đúng giao diện chung của nhóm (`src/algorithms/__init__.py`):
+- Triển khai thuật toán **Apriori** (`src/algorithms/apriori.py`) bằng Python thuần, hỗ trợ **cả 2 chuẩn giao diện** trong repository:
   ```python
+  # Chuẩn nhánh huyhung (support tương đối, qua src/algorithms/__init__.py)
   apriori(baskets: list[list[int]], min_support: float, max_len: int | None = None) -> dict[frozenset[int], int]
+
+  # Chuẩn nhánh main (count tuyệt đối + bộ đếm công việc `work`, kèm alias join_and_prune)
+  mine(baskets: list[list[int]], min_count: int, work: Counter | None = None) -> dict[frozenset[int], int]
   ```
 - Báo cáo này tập trung vào **3 tầng đánh giá chất lượng & độ chính xác**:
   1. **Độ chính xác của chính thuật toán Apriori** (khớp tuyệt đối tập phổ biến và số đếm).
@@ -20,7 +24,8 @@ Apriori là thuật toán **khai phá chính xác** (đếm trực tiếp, khôn
 |---|---|---|
 | **Ví dụ giáo khoa & đơn vị** (`tests/test_apriori.py`) | Han, Pei & Kamber Table 6.1 (13 tập phổ biến), `max_len` ∈ `{1, 2, 3}`, bậc cao `k=4..5`, bước tỉa ứng viên, giỏ trùng/rỗng, tính chất đóng ngược, biên làm tròn `min_count`, đăng ký `load("apriori")` | **Pass toàn bộ** |
 | **Đối chiếu vét cạn (`brute_force`)** | 20 bộ dữ liệu ngẫu nhiên có phân phối tần suất lệch | **20/20 khớp 100%** (0 sai số `count`) |
-| **Đối chiếu thư viện chuẩn C (`pyfim`) — Unit test** | `test_matches_pyfim` (1.000 giỏ ngẫu nhiên) | **30/30** test Apriori pass (**42/42** toàn repo) |
+| **Đối chiếu thư viện chuẩn C (`pyfim`) — Unit test** | `test_matches_pyfim` (1.000 giỏ ngẫu nhiên) | **35/35** test Apriori pass (**47/47** toàn repo) |
+| **Kiểm tra chuẩn `main` (`mine` & `work`)** | Ví dụ trong `docs/thuat-toan-luat-ket-hop.md`, tỉa ứng viên có tập con không phổ biến, đối chiếu cả `{itemset: count}` và `work = {candidates, scans}` trên 10 seed + edge cases với Apriori tham chiếu | **Pass 100%** (khớp tuyệt đối cả `itemsets`, `candidates`, `scans`) |
 | **Đối chiếu `pyfim` — Dữ liệu thật Instacart** | Toàn bộ **32 cấu hình** lưới RQ1 (`aisle` & `product`, `20.000`–`200.000` đơn; xem Phụ lục) | **32/32 khớp 100%** (`YES` toàn bộ) |
 
 ## 3. Chất lượng luật kết hợp khai phá bằng Apriori (RQ2 — cấp `aisle`)
@@ -180,6 +185,19 @@ Chạy mỗi cấu hình trong tiến trình con `spawn` riêng (timeout `600s`)
 | product | 200.000 | 0.002 | 400 | 4.3885 | 1.435 | 3 | 140.6 | 209.7 | YES |
 | product | 200.000 | 0.001 | 200 | 6.5105 | 3.951 | 4 | 140.5 | **287.7** | YES |
 
+### Khối lượng công việc nội tại trên `bench_20000` (`mine(..., work)` — chuẩn `main`)
+
+| Level | `min_support` | `min_count` | Thời gian (s) | Số itemsets | `longest` | `candidates` | `scans` |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| aisle | 0.05 | 1.000 | 0.3146 | 156 | 4 | 1.360 | 4 |
+| aisle | 0.02 | 400 | 0.6282 | 834 | 5 | 4.356 | 5 |
+| aisle | 0.01 | 200 | 1.1621 | 2.957 | 6 | 11.536 | 6 |
+| aisle | 0.005 | 100 | 2.3609 | 10.423 | 7 | 36.128 | 7 |
+| product | 0.01 | 200 | 0.1620 | 117 | 2 | 26.704 | 3 |
+| product | 0.005 | 100 | 0.2268 | 336 | 2 | 55.036 | 3 |
+| product | 0.002 | 40 | 0.4495 | 1.461 | 3 | 388.352 | 4 |
+| product | 0.001 | 20 | 0.6578 | 4.144 | 4 | 1.749.099 | 4 |
+
 - Khi khai phá toàn bộ `aisle_mine.pkl` (`3.008.087` đơn) ở `min_support = 0.001`, `max_len = 3` (để chạy RQ2/RQ3), Apriori mất **156,63s**.
 - **Môi trường**: `13th Gen Intel(R) Core(TM) i7-13620H` (10 nhân, 16 luồng), RAM `15,7 GB`, `Microsoft Windows NT 10.0.26300.0`, `Python 3.12.10`, `polars 2.2.0`, `pyfim 6.28`, `psutil 7.2.2`.
 - **Hạn chế**:
@@ -192,8 +210,9 @@ Từ thư mục gốc của repository:
 ```bash
 pip install -r requirements.txt psutil
 python -m src.data.preprocess --input <thư_mục_csv_instacart> --output data/cache
-python reports/apriori/run_apriori_check.py --cache data/cache --section all   # chạy cả RQ1 check + RQ2/RQ3
+python reports/apriori/run_apriori_check.py --cache data/cache --section all   # chạy cả RQ1 check + RQ2/RQ3 + work
 python reports/apriori/run_apriori_check.py --cache data/cache --section grid  # chỉ lưới RQ1 + pyfim
 python reports/apriori/run_apriori_check.py --cache data/cache --section eval  # chỉ RQ2/RQ3 cấp aisle
+python reports/apriori/run_apriori_check.py --cache data/cache --section work  # chỉ đếm candidates & scans (bench_20000)
 python -m pytest tests/test_apriori.py
 ```
