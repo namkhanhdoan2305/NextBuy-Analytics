@@ -1,40 +1,138 @@
-# Báo cáo triển khai & kiểm chứng thuật toán Apriori
+# Báo cáo thuật toán Apriori: Độ chính xác, Luật kết hợp & Đánh giá gợi ý
 
-> Do `.gitignore` loại trừ `*.csv`, `*.pkl`, `/data/` và `results/*`, các bảng kết quả được lưu trực tiếp trong báo cáo này. Script tái tạo kết quả nằm tại `reports/apriori/run_apriori_check.py` (ghi CSV vào `results/apriori/`).
+> Do `.gitignore` loại trừ `*.csv`, `*.pkl`, `/data/` và `results/*`, toàn bộ bảng số liệu được lưu trực tiếp trong báo cáo này. Script tái tạo kết quả nằm tại `reports/apriori/run_apriori_check.py` (ghi CSV vào `results/apriori/`).
 
 ## 1. Phạm vi
-- Triển khai thuật toán **Apriori** (`src/algorithms/apriori.py`) bằng Python thuần để cắm vào pipeline chung của nhóm (phục vụ benchmark RQ1 trong `src/experiments/benchmark.py`).
-- Dùng chung giao diện với `src/algorithms/__init__.py` và `fpgrowth`:
+- Triển khai thuật toán **Apriori** (`src/algorithms/apriori.py`) bằng Python thuần theo đúng giao diện chung của nhóm (`src/algorithms/__init__.py`):
   ```python
   apriori(baskets: list[list[int]], min_support: float, max_len: int | None = None) -> dict[frozenset[int], int]
   ```
-- Dùng chung ngưỡng `min_count(min_support, len(baskets))`, khử trùng lặp item trong từng giỏ, trả về mọi tập phổ biến (bao gồm tập 1 phần tử) ánh xạ tới số lần xuất hiện (`count`).
+- Báo cáo này tập trung vào **3 tầng đánh giá chất lượng & độ chính xác**:
+  1. **Độ chính xác của chính thuật toán Apriori** (khớp tuyệt đối tập phổ biến và số đếm).
+  2. **Chất lượng luật kết hợp khai phá bằng Apriori (RQ2)** ở cấp `aisle` (`support`, `confidence`, `lift`).
+  3. **Độ chính xác gợi ý giỏ hàng ngoại tuyến bằng luật Apriori (RQ3)** ở cấp `aisle` (`hit@K`, `precision@K`, `recall@K`, `coverage`).
+- Phần thời gian chạy và bộ nhớ trên lưới RQ1 được đưa xuống **Phụ lục**.
 
-## 2. Cách cài đặt
-Trong `src/algorithms/apriori.py`:
-1. **L1**: Đếm tần suất từng item (khử trùng lặp trong mỗi giỏ bằng `set`), giữ các item có `count >= min_count`. Trả về sớm nếu ít hơn 2 item phổ biến hoặc `max_len == 1`.
-2. **Thu gọn & gộp giỏ**: Giữ lại các item phổ biến đã sắp xếp trong mỗi giỏ, loại giỏ có độ dài `< 2`, và gộp các giỏ giống hệt nhau kèm trọng số (`weight`) bằng `Counter`.
-3. **L2**: Đếm trực tiếp toàn bộ cặp `combinations(items, 2)` trên các giỏ có trọng số, giữ các cặp đạt ngưỡng `min_count`.
+## 2. Độ chính xác của thuật toán Apriori (Exactness: 100%)
+Apriori là thuật toán **khai phá chính xác** (đếm trực tiếp, không xấp xỉ). Vì vậy, độ chính xác của cài đặt được đo bằng việc **có tìm đủ mọi tập phổ biến và đúng từng con số đếm (`count`) hay không**, không phải tỷ lệ dự đoán.
+
+| Tầng kiểm chứng | Phạm vi kiểm tra | Kết quả |
+|---|---|---|
+| **Ví dụ giáo khoa & đơn vị** (`tests/test_apriori.py`) | Han, Pei & Kamber Table 6.1 (13 tập phổ biến), `max_len` ∈ `{1, 2, 3}`, bậc cao `k=4..5`, bước tỉa ứng viên, giỏ trùng/rỗng, tính chất đóng ngược, biên làm tròn `min_count`, đăng ký `load("apriori")` | **Pass toàn bộ** |
+| **Đối chiếu vét cạn (`brute_force`)** | 20 bộ dữ liệu ngẫu nhiên có phân phối tần suất lệch | **20/20 khớp 100%** (0 sai số `count`) |
+| **Đối chiếu thư viện chuẩn C (`pyfim`) — Unit test** | `test_matches_pyfim` (1.000 giỏ ngẫu nhiên) | **30/30** test Apriori pass (**42/42** toàn repo) |
+| **Đối chiếu `pyfim` — Dữ liệu thật Instacart** | Toàn bộ **32 cấu hình** lưới RQ1 (`aisle` & `product`, `20.000`–`200.000` đơn; xem Phụ lục) | **32/32 khớp 100%** (`YES` toàn bộ) |
+
+## 3. Chất lượng luật kết hợp khai phá bằng Apriori (RQ2 — cấp `aisle`)
+Khai phá trên toàn bộ tập `aisle_mine.pkl` (**3.008.087 đơn**) bằng `apriori` ở `min_support = 0.01` (`count ≥ 30.081`), `min_confidence = 0.1`, `max_len = 3`, `max_consequent = 1`:
+
+| Chỉ số | Giá trị |
+|---|---:|
+| Số đơn hàng (`mine`) | 3.008.087 |
+| Tổng tập phổ biến (size 1 / 2 / 3) | **2.088** (94 / 817 / 1.177) |
+| Tổng số luật giữ lại (1→1 / 2→1) | **4.546** (1.240 / 3.306) |
+| Số luật có tương quan dương (`lift > 1`) | **4.513** (99,27%) |
+| `confidence` cao nhất | **0.9128** |
+| `lift` cao nhất / trung vị | **4.6494** / **1.4946** |
+
+### Top 15 luật kết hợp theo `lift` (`aisle`, `min_support = 0.01`, `min_confidence = 0.1`)
+
+| # | `lift` | `confidence` | `support` | Count | Luật (`antecedent → consequent`) |
+|---:|---:|---:|---:|---:|---|
+| 1 | 4.6494 | 0.2866 | 0.010415 | 31.329 | `packaged vegetables fruits + dry pasta → pasta sauce` |
+| 2 | 4.5756 | 0.3225 | 0.010415 | 31.329 | `pasta sauce + packaged vegetables fruits → dry pasta` |
+| 3 | 4.5186 | 0.3185 | 0.012832 | 38.601 | `pasta sauce + fresh vegetables → dry pasta` |
+| 4 | 4.5017 | 0.3173 | 0.013333 | 40.107 | `pasta sauce + fresh fruits → dry pasta` |
+| 5 | 4.4727 | 0.2757 | 0.013333 | 40.107 | `fresh fruits + dry pasta → pasta sauce` |
+| 6 | 4.4310 | 0.3123 | 0.019255 | 57.920 | `pasta sauce → dry pasta` |
+| 7 | 4.4310 | 0.2731 | 0.019255 | 57.920 | `dry pasta → pasta sauce` |
+| 8 | 4.3957 | 0.2710 | 0.012832 | 38.601 | `fresh vegetables + dry pasta → pasta sauce` |
+| 9 | 4.0883 | 0.2996 | 0.014880 | 44.761 | `canned meals beans + fresh vegetables → canned jarred vegetables` |
+| 10 | 3.8891 | 0.2698 | 0.010394 | 31.265 | `canned jarred vegetables + packaged vegetables fruits → canned meals beans` |
+| 11 | 3.8797 | 0.2691 | 0.013323 | 40.076 | `fresh fruits + canned jarred vegetables → canned meals beans` |
+| 12 | 3.8450 | 0.2667 | 0.014880 | 44.761 | `canned jarred vegetables + fresh vegetables → canned meals beans` |
+| 13 | 3.8160 | 0.2796 | 0.010394 | 31.265 | `canned meals beans + packaged vegetables fruits → canned jarred vegetables` |
+| 14 | 3.6973 | 0.2709 | 0.013323 | 40.076 | `fresh fruits + canned meals beans → canned jarred vegetables` |
+| 15 | 3.5675 | 0.2614 | 0.018132 | 54.542 | `canned meals beans → canned jarred vegetables` |
+
+### Top 10 tập phổ biến (size ≥ 2) trên mẫu `bench_20000`
+- **Cấp `aisle`** (`min_support = 0.05`, 156 itemsets):
+
+| # | Support | Count | Tập aisle |
+|---:|---:|---:|---|
+| 1 | 0.3136 | 6.272 | `fresh fruits + fresh vegetables` |
+| 2 | 0.2701 | 5.402 | `fresh fruits + packaged vegetables fruits` |
+| 3 | 0.2300 | 4.600 | `fresh vegetables + packaged vegetables fruits` |
+| 4 | 0.1857 | 3.714 | `fresh fruits + yogurt` |
+| 5 | 0.1822 | 3.645 | `fresh fruits + fresh vegetables + packaged vegetables fruits` |
+| 6 | 0.1644 | 3.288 | `fresh fruits + milk` |
+| 7 | 0.1529 | 3.058 | `packaged cheese + fresh fruits` |
+| 8 | 0.1419 | 2.839 | `fresh vegetables + yogurt` |
+| 9 | 0.1320 | 2.639 | `packaged cheese + fresh vegetables` |
+| 10 | 0.1261 | 2.522 | `yogurt + packaged vegetables fruits` |
+
+- **Cấp `product`** (`min_support = 0.005`, 336 itemsets):
+
+| # | Support | Count | Tập sản phẩm |
+|---:|---:|---:|---|
+| 1 | 0.0190 | 379 | `Bag of Organic Bananas + Organic Hass Avocado` |
+| 2 | 0.0186 | 371 | `Bag of Organic Bananas + Organic Strawberries` |
+| 3 | 0.0173 | 346 | `Organic Strawberries + Banana` |
+| 4 | 0.0160 | 320 | `Organic Baby Spinach + Banana` |
+| 5 | 0.0159 | 318 | `Bag of Organic Bananas + Organic Baby Spinach` |
+| 6 | 0.0159 | 318 | `Banana + Organic Avocado` |
+| 7 | 0.0134 | 267 | `Bag of Organic Bananas + Organic Raspberries` |
+| 8 | 0.0124 | 249 | `Strawberries + Banana` |
+| 9 | 0.0122 | 244 | `Banana + Large Lemon` |
+| 10 | 0.0121 | 243 | `Organic Strawberries + Organic Hass Avocado` |
+
+## 4. Độ chính xác gợi ý giỏ hàng bằng luật Apriori (RQ3 — cấp `aisle`)
+Đánh giá ngoại tuyến khớp đúng định nghĩa của `configs/experiments.toml` & `evaluate.py` (trên nhánh `huyhung`):
+- Tập phổ biến được khai phá **một lần** bằng `apriori` trên `aisle_mine.pkl` (**3.008.087 đơn**) ở `min_support = 0.001`, `max_len = 3` (**31.999** tập phổ biến, **90.380** luật ở `c = 0.02`).
+- Với mỗi giỏ hàng `valid`/`test` có ít nhất 2 aisle: giữ thứ tự bỏ vào giỏ (vị trí sản phẩm đầu tiên của aisle), hiển thị **50% đầu** (`known_share = 0.5`), ẩn phần còn lại.
+- So sánh 3 phương pháp:
+  - `popular` (baseline): gợi ý `K` aisle phổ biến nhất trong `mine` chưa có trong nửa đầu giỏ.
+  - `rules`: gợi ý bằng luật Apriori (xếp hạng theo `confidence`, hòa lấy `lift`).
+  - `rules+popular`: ưu tiên gợi ý từ `rules`, phần thiếu lấp đầy tới `K` bằng `popular`.
+- Lưới tìm ngưỡng trên `valid` (`192.625` giỏ có ≥ 2 aisle): `min_support ∈ {0.005, 0.002, 0.001}`, `min_confidence ∈ {0.02, 0.05, 0.1, 0.2}`, chọn theo `recall@K` cao nhất.
+
+### Cấu hình tốt nhất chọn trên `valid` (`192.625` giỏ)
+
+| Phương pháp | `K` | `min_support` | `min_confidence` | Số luật | `hit@K` | `precision@K` | `recall@K` | `coverage` | `mean_rec` |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `rules` | 5 | 0.001 | 0.1 | 69.534 | 0.66967 | 0.20966 | 0.26867 | 0.99948 | 4.993 |
+| `rules` | 10 | 0.001 | 0.1 | 69.534 | 0.80202 | 0.15422 | 0.39051 | 0.99948 | 9.982 |
+| `rules+popular` | 5 | 0.001 | 0.1 | 69.534 | 0.66978 | 0.20969 | 0.26876 | 1.00000 | 5.000 |
+| `rules+popular` | 10 | 0.001 | 0.1 | 69.534 | 0.80240 | 0.15426 | 0.39079 | 1.00000 | 10.000 |
+
+### Kết quả cuối cùng trên `test` (`122.480` giỏ)
+
+| Phương pháp | `K` | Cấu hình | Số luật | `hit@K` | `precision@K` | `recall@K` | `coverage` | `mean_rec` |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| `popular` (baseline) | 5 | — | — | 0.65746 | 0.20373 | 0.25959 | 1.00000 | 5.000 |
+| `rules` | 5 | `s=0.001, c=0.1` | 69.534 | 0.67276 | 0.21219 | 0.26927 | 0.99957 | 4.994 |
+| `rules+popular` | 5 | `s=0.001, c=0.1` | 69.534 | **0.67290** | **0.21222** | **0.26939** | 1.00000 | 5.000 |
+| `popular` (baseline) | 10 | — | — | 0.79225 | 0.15086 | 0.37840 | 1.00000 | 10.000 |
+| `rules` | 10 | `s=0.001, c=0.1` | 69.534 | 0.80445 | 0.15588 | 0.39059 | 0.99957 | 9.983 |
+| `rules+popular` | 10 | `s=0.001, c=0.1` | 69.534 | **0.80495** | **0.15594** | **0.39099** | 1.00000 | 10.000 |
+
+### Nhận xét từ số liệu
+- Trên tập `test`, **luật kết hợp vượt baseline `popular` ở cả 3 chỉ số độ chính xác** (`hit@K`, `precision@K`, `recall@K`):
+  - Tại `K = 5`: `rules+popular` đạt `hit@5 = 0.67290` (**+0.01544**), `precision@5 = 0.21222` (**+0.00849**), `recall@5 = 0.26939` (**+0.00980**).
+  - Tại `K = 10`: `rules+popular` đạt `hit@10 = 0.80495` (**+0.01270**), `precision@10 = 0.15594` (**+0.00508**), `recall@10 = 0.39099` (**+0.01259**).
+- Riêng `rules` đã phủ **99,957%** số giỏ hàng ở cấp `aisle` (`mean_rec = 4.994` khi `K = 5` và `9.983` khi `K = 10`), nên `rules+popular` chỉ nhỉnh hơn `rules` một phần rất nhỏ (`+0.00012` ở `recall@5`, `+0.00040` ở `recall@10`).
+- Các cặp luật mạnh nhất theo `lift` đều hợp lý về hành vi mua sắm thực tế: nhóm nấu mì Ý (`pasta sauce ↔ dry pasta`, `lift` 4.43–4.65), nhóm đồ hộp đậu/rau (`canned meals beans ↔ canned jarred vegetables`, `lift` 3.57–4.09), và gia vị/rau thơm (`spices seasonings + fresh vegetables → fresh herbs`, `lift` 3.44).
+- **Lưu ý minh bạch**: Vì Apriori là thuật toán chính xác 100%, tập luật và các chỉ số `hit@K`, `precision@K`, `recall@K`, `coverage` ở đây là **chất lượng của phương pháp luật kết hợp ở cấp `aisle`** (mọi thuật toán khai phá tập phổ biến chính xác đều cho cùng kết quả này).
+
+## 5. Cách cài đặt & Dữ liệu
+### Các bước trong `src/algorithms/apriori.py`
+1. **L1**: Đếm tần suất từng item (khử trùng lặp trong mỗi giỏ bằng `set`), giữ các item đạt `min_count`. Trả về sớm nếu `< 2` item phổ biến hoặc `max_len == 1`.
+2. **Thu gọn & gộp giỏ**: Giữ item phổ biến đã sắp xếp trong mỗi giỏ, loại giỏ `< 2` mục, gộp các giỏ giống nhau kèm trọng số (`weight`) bằng `Counter`.
+3. **L2**: Đếm trực tiếp toàn bộ cặp `combinations(items, 2)` từ các giỏ có trọng số.
 4. **L_k (k ≥ 3)**: Join các cặp trong `L_{k-1}` có chung `k - 2` phần tử đầu, tỉa mọi ứng viên thiếu tập con `(k - 1)` trong `L_{k-1}` (downward closure), sau đó đếm các ứng viên còn lại bằng **prefix trie** chỉ trên các giỏ có độ dài `≥ k`.
 
-## 3. Kiểm thử (`tests/test_apriori.py`)
-Các nhóm test đã kiểm tra:
-- `test_textbook_example`: ví dụ giáo khoa Han, Pei & Kamber (Table 6.1, 13 tập phổ biến).
-- `test_matches_brute_force`: 20 seed ngẫu nhiên có phân phối tần suất lệch, đối chiếu với vét cạn.
-- `test_max_len`: kiểm tra giới hạn `max_len` ∈ `{1, 2, 3}`.
-- `test_higher_k_and_pruning`: tập phổ biến bậc 4–5 và kiểm tra bước tỉa ứng viên.
-- `test_duplicates_and_empty_baskets`: giỏ chứa ID trùng lặp và giỏ rỗng.
-- `test_downward_closed`: kiểm tra tính chất đóng ngược của tập đầu ra.
-- `test_min_count_and_validation`: kiểm tra biên làm tròn `min_count` và các lỗi đầu vào không hợp lệ.
-- `test_registry_load`: kiểm tra đăng ký và nạp qua `src.algorithms.available()` / `load("apriori")`.
-- `test_matches_pyfim`: đối chiếu trực tiếp với thư viện `pyfim`.
-
-Kết quả chạy:
-- `python -m pytest tests/test_apriori.py -q`: **30 passed** (bao gồm `test_matches_pyfim`).
-- `python -m pytest tests -q`: **42 passed**.
-
-## 4. Dữ liệu
-Dữ liệu **Instacart Market Basket Analysis** được tiền xử lý bằng `src/data/preprocess.py` (cấu hình trong `configs/data.toml`, `seed = 42`, loại aisle `missing` và `other`). Số đơn giữ lại theo `data/cache/stats.json`:
+### Số đơn hàng sau tiền xử lý (`data/cache/stats.json`)
+Dữ liệu **Instacart Market Basket Analysis** xử lý qua `src/data/preprocess.py` (`configs/data.toml`, `seed = 42`, loại aisle `missing` và `other`):
 
 | Tập | Đơn gốc (`orders.csv`) | Loại (không có aisle hợp lệ) | Loại (chỉ 1 sản phẩm) | Giữ lại |
 |---|---:|---:|---:|---:|
@@ -42,12 +140,10 @@ Dữ liệu **Instacart Market Basket Analysis** được tiền xử lý bằng
 | `valid` | 206.209 | 60 | 10.723 | **195.426** |
 | `test` | 131.209 | 50 | 6.804 | **124.355** |
 
-Các mẫu benchmark lồng nhau trích từ `mine`: `20.000`, `50.000`, `100.000` và `200.000` đơn (ở cả 2 cấp `aisle` với 132 mục và `product` với 21.549–40.446 mục tùy mẫu).
+*(Khi đánh giá cấp `aisle` ở RQ3, các giỏ chỉ còn 1 aisle sau khi gom nhóm được bỏ qua, nên còn `192.625` giỏ `valid` và `122.480` giỏ `test`.)*
 
-## 5. Kết quả trên dữ liệu thật
-Mỗi cấu hình trong lưới RQ1 được chạy trong tiến trình con `spawn` riêng (timeout `600s`), đo riêng thời gian khai phá (`seconds`), bộ nhớ sau khi nạp và đỉnh khi chạy (`peak_mb`), và đối chiếu khớp toàn bộ `{itemset: count}` với `pyfim` (tách khỏi phần bấm giờ).
-
-**32/32 cấu hình hoàn thành sạch, 0 timeout, 0 lỗi, 32/32 khớp `pyfim`.**
+## 6. Phụ lục: Hiệu năng thời gian & bộ nhớ trên lưới RQ1
+Chạy mỗi cấu hình trong tiến trình con `spawn` riêng (timeout `600s`), đo riêng thời gian khai phá (`seconds`), bộ nhớ sau khi nạp (`base_mb`), đỉnh bộ nhớ (`peak_mb`), và kiểm tra khớp `pyfim` ngoài phần bấm giờ. **32/32 cấu hình hoàn thành sạch, chậm nhất 15,42s (rất xa ngưỡng 600s).**
 
 | Level | Sample | `min_support` | `min_count` | Thời gian (s) | Số itemsets | `longest` | `base_mb` | `peak_mb` | Khớp `pyfim` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---|
@@ -84,55 +180,20 @@ Mỗi cấu hình trong lưới RQ1 được chạy trong tiến trình con `spa
 | product | 200.000 | 0.002 | 400 | 4.3885 | 1.435 | 3 | 140.6 | 209.7 | YES |
 | product | 200.000 | 0.001 | 200 | 6.5105 | 3.951 | 4 | 140.5 | **287.7** | YES |
 
-### Top 10 tập phổ biến (size ≥ 2) ở cấp `aisle` (`bench_20000`, `min_support = 0.05`, 156 itemsets, 0.25s)
-
-| # | Support | Count | Tập aisle |
-|---:|---:|---:|---|
-| 1 | 0.3136 | 6.272 | `fresh fruits + fresh vegetables` |
-| 2 | 0.2701 | 5.402 | `fresh fruits + packaged vegetables fruits` |
-| 3 | 0.2300 | 4.600 | `fresh vegetables + packaged vegetables fruits` |
-| 4 | 0.1857 | 3.714 | `fresh fruits + yogurt` |
-| 5 | 0.1822 | 3.645 | `fresh fruits + fresh vegetables + packaged vegetables fruits` |
-| 6 | 0.1644 | 3.288 | `fresh fruits + milk` |
-| 7 | 0.1529 | 3.058 | `packaged cheese + fresh fruits` |
-| 8 | 0.1419 | 2.839 | `fresh vegetables + yogurt` |
-| 9 | 0.1320 | 2.639 | `packaged cheese + fresh vegetables` |
-| 10 | 0.1261 | 2.522 | `yogurt + packaged vegetables fruits` |
-
-### Top 10 tập phổ biến (size ≥ 2) ở cấp `product` (`bench_20000`, `min_support = 0.005`, 336 itemsets, 0.14s)
-
-| # | Support | Count | Tập sản phẩm |
-|---:|---:|---:|---|
-| 1 | 0.0190 | 379 | `Bag of Organic Bananas + Organic Hass Avocado` |
-| 2 | 0.0186 | 371 | `Bag of Organic Bananas + Organic Strawberries` |
-| 3 | 0.0173 | 346 | `Organic Strawberries + Banana` |
-| 4 | 0.0160 | 320 | `Organic Baby Spinach + Banana` |
-| 5 | 0.0159 | 318 | `Bag of Organic Bananas + Organic Baby Spinach` |
-| 6 | 0.0159 | 318 | `Banana + Organic Avocado` |
-| 7 | 0.0134 | 267 | `Bag of Organic Bananas + Organic Raspberries` |
-| 8 | 0.0124 | 249 | `Strawberries + Banana` |
-| 9 | 0.0122 | 244 | `Banana + Large Lemon` |
-| 10 | 0.0121 | 243 | `Organic Strawberries + Organic Hass Avocado` |
-
-## 6. Nhận xét
-- Mọi cấu hình đều hoàn thành rất xa giới hạn `600s`: lần chạy chậm nhất là `aisle`, `200.000` đơn, `min_support = 0.005` mất **15,42s** (`10.100` tập phổ biến).
-- Khi giữ cố định `min_support`, thời gian chạy tăng gần như tỷ lệ thuận với số đơn (từ `20.000` lên `200.000` đơn, tức `10×`, thời gian tăng khoảng `8,7–10,4×`).
-- Khi hạ `min_support`, cả số tập phổ biến lẫn thời gian chạy đều tăng mạnh (ví dụ ở `aisle 200.000`: từ `155` lên `10.100` itemsets và từ `2,47s` lên `15,42s`).
-- Ở cấp `aisle`, độ dài tập phổ biến lớn nhất (`longest`) đạt tới **7** tại `min_support = 0.005`; trong khi ở cấp `product`, `longest` chỉ đạt tối đa **4** tại `min_support = 0.001`.
-- Đỉnh bộ nhớ cao nhất là **287,7 MB** (`base_mb = 140,5 MB`) tại `product`, `200.000` đơn, `min_support = 0.001`.
-
-## 7. Môi trường & hạn chế
+- Khi khai phá toàn bộ `aisle_mine.pkl` (`3.008.087` đơn) ở `min_support = 0.001`, `max_len = 3` (để chạy RQ2/RQ3), Apriori mất **156,63s**.
 - **Môi trường**: `13th Gen Intel(R) Core(TM) i7-13620H` (10 nhân, 16 luồng), RAM `15,7 GB`, `Microsoft Windows NT 10.0.26300.0`, `Python 3.12.10`, `polars 2.2.0`, `pyfim 6.28`, `psutil 7.2.2`.
 - **Hạn chế**:
-  - Mỗi cấu hình chỉ chạy **1 lần** (chưa lặp lại để lấy trung vị).
-  - Bộ nhớ `peak_mb` được đo bằng **Windows peak working set** (`psutil.peak_wset`), còn `src/experiments/benchmark.py` chỉ đo bộ nhớ trên Linux (`VmRSS`/`VmHWM`).
-  - Chưa chạy trên toàn bộ tập `mine` (`3.008.087` đơn).
+  - Mỗi cấu hình lưới RQ1 chỉ chạy **1 lần** (chưa lặp lấy trung vị).
+  - `peak_mb` là Windows peak working set (`psutil.peak_wset`), còn `src/experiments/benchmark.py` chỉ đo bộ nhớ trên Linux (`VmRSS`/`VmHWM`).
+  - Đánh giá RQ2/RQ3 ở báo cáo này chạy trên cấp `aisle`; cấp `product` trên toàn bộ `3M` đơn ở ngưỡng rất thấp (`0.0001`) chưa chạy trong script này.
 
-## 8. Cách chạy lại
+## 7. Cách chạy lại
 Từ thư mục gốc của repository:
 ```bash
 pip install -r requirements.txt psutil
 python -m src.data.preprocess --input <thư_mục_csv_instacart> --output data/cache
-python reports/apriori/run_apriori_check.py --cache data/cache
+python reports/apriori/run_apriori_check.py --cache data/cache --section all   # chạy cả RQ1 check + RQ2/RQ3
+python reports/apriori/run_apriori_check.py --cache data/cache --section grid  # chỉ lưới RQ1 + pyfim
+python reports/apriori/run_apriori_check.py --cache data/cache --section eval  # chỉ RQ2/RQ3 cấp aisle
 python -m pytest tests/test_apriori.py
 ```
