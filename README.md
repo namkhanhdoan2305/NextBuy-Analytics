@@ -57,5 +57,26 @@ Reading notes:
 - Figure 06 explains runtime but does not measure it. It covers single items and candidate pairs
   only. The FP-tree panel shows compression; the CSV also has the number of nodes.
 
+## Eclat
+Own implementation in `src/algorithms/eclat.py` (vertical TID-lists, depth-first search over
+equivalence classes, pair counting at the first level). After preprocessing:
+```bash
+python -m src.algorithms.eclat --level aisle --min-support 0.01
+python -m src.algorithms.eclat --level product --split bench_100000 --min-support 0.001 --max-len 3
+```
+Writes `results/eclat/<level>_<split>_s<min_support>.csv` (size, count, support, ids, names) and
+prints runtime, the TID-list representation used and the number of itemsets by size.
+`--representation tidset|bitset` overrides the automatic choice (bitset for dense data).
+
+From Python:
+```python
+from src.algorithms.eclat import eclat
+from src.data.preprocess import load_baskets
+
+baskets = load_baskets("/kaggle/working/cache/aisle_mine.pkl")
+stats = {}
+itemsets = eclat(baskets, min_support=0.01, stats=stats)  # [(itemset, count), ...]
+```
+
 ## Tests
 Run the tests with `python -m pytest tests`.
