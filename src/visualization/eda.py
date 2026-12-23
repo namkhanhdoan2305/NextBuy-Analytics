@@ -30,7 +30,7 @@ import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.ticker import FuncFormatter, PercentFormatter
 
-from src.data.preprocess import KAGGLE_OUTPUT, REPO_ROOT, load_baskets
+from src.data.cache import KAGGLE_OUTPUT, REPO_ROOT, load_baskets
 
 INK, MUTED, GRID = "#191919", "#666666", "#e4e4e4"
 BEFORE, AFTER = "#9c9c9c", "#257de0"

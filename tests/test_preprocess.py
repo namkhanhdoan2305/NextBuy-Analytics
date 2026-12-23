@@ -3,7 +3,8 @@ import random
 
 import pytest
 
-from src.data.preprocess import find_raw_dir, load_baskets, run
+from src.data.cache import load_baskets
+from src.data.preprocess import find_raw_dir, run
 
 CONFIG = {"seed": 42, "sample_sizes": [2, 4], "excluded_aisles": ["missing", "other"]}
 HEADER = "order_id,product_id,add_to_cart_order,reordered\n"
@@ -104,6 +105,15 @@ def test_samples_are_nested_and_follow_the_seed(raw, tmp_path):
     assert small < medium < large
     assert sample(1, [50, 1000]) == [medium]  # other sizes do not matter; too-large ones are skipped
     assert sample(2, [50]) != [medium]
+
+
+def test_replicate_samples_use_their_own_seed(raw, tmp_path):
+    config = {**CONFIG, "sample_sizes": [2], "replicate_size": 2, "replicate_seeds": [42, 7]}
+    run(raw, tmp_path / "cache", config)
+    main = load_baskets(tmp_path / "cache/product_bench_2.pkl")
+    # The same seed gives the main sample again; aisle and product files hold the same orders.
+    assert load_baskets(tmp_path / "cache/product_bench_2_seed42.pkl") == main
+    assert len(load_baskets(tmp_path / "cache/aisle_bench_2_seed7.pkl")) == 2
 
 
 def test_rejects_bad_input(raw, tmp_path):

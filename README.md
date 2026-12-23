@@ -1,61 +1,43 @@
-# Instacart Market Basket Analysis (FP-Growth vs Apriori vs Eclat)
+# Phân tích giỏ hàng Instacart
 
-## Dataset
-- Kaggle: [Instacart Market Basket Analysis](https://www.kaggle.com/datasets/psparks/instacart-market-basket-analysis)
-- Raw data is mounted directly on Kaggle (`/kaggle/input/instacart-market-basket-analysis`) and not committed to this repository.
+Bài tập lớn môn Khai phá dữ liệu: so sánh các thuật toán Apriori, FP-Growth và Eclat trên dữ liệu mua hàng của Instacart.
 
-## Project Structure
-```text
-.
-├── configs/
-├── src/
-│   ├── data/            # Load & preprocess data from Kaggle input
-│   ├── algorithms/      # Apriori, FP-Growth, Eclat (separate modules)
-│   ├── experiments/     # Pilot study, benchmark, rule mining, offline evaluation
-│   └── visualization/   # Charts & aisle network graph
-├── notebooks/           # Full pipeline notebook for Kaggle
-├── results/             # Output tables & figures (gitignored)
-└── tests/               # Sanity & unit tests
-```
+## Mục tiêu
 
-## Preprocessing
-In a Kaggle notebook with the dataset attached, from the repository root:
-```bash
-pip install -r requirements.txt
-python -m src.data.preprocess
-```
-Settings are in `configs/data.toml`. Output goes to `/kaggle/working/cache`:
+- Tìm những sản phẩm và nhóm hàng thường được mua cùng nhau.
+- So sánh thời gian chạy, bộ nhớ và khả năng mở rộng của các thuật toán.
+- Dùng kết quả để gợi ý cách xếp kệ hàng và tạo combo.
 
-| File | Content | Used for |
-|---|---|---|
-| `{product,aisle}_bench_<n>.pkl` | Nested random samples of `mine` | RQ1 benchmark |
-| `{product,aisle}_mine.pkl` | `prior` orders except each customer's last | RQ2 rule mining |
-| `{product,aisle}_valid.pkl` | Each customer's last `prior` order, if it has 2+ products | Choosing thresholds and K |
-| `{product,aisle}_test.pkl` | `train` orders with 2+ products | RQ3 final evaluation |
-| `names.pkl` | ID to name maps | Labelling results |
-| `stats.json` | Basket statistics of kept orders, count of every removed order | Report |
+## Dữ liệu
 
-## Data figures
-After preprocessing:
-```bash
-python -m src.visualization.eda
-```
-Writes PNG figures, each with a CSV of the plotted numbers, to `results/figures`:
+[Instacart Market Basket Analysis](https://www.kaggle.com/datasets/psparks/instacart-market-basket-analysis) trên Kaggle: hơn 3 triệu đơn hàng, khoảng 50.000 sản phẩm, 134 nhóm hàng (aisle).
 
-| Figure | Shows |
-|---|---|
-| `01_order_counts` | Orders per split, before and after filtering |
-| `02_basket_size` | Aisle basket size, before and after removing duplicate and excluded aisles |
-| `03_aisle_support` | Aisle support, before and after removing duplicate aisles |
-| `04_aisle_correlation` | Phi correlation heatmap of the 20 most common aisles |
-| `05_long_tail` | Item support by rank, product and aisle level |
-| `06_cost_drivers` | Candidate pairs, FP-tree compression and TID-list length as `min_support` falls, on a benchmark sample |
+Dữ liệu được gom thành danh sách sản phẩm theo từng đơn, rồi phân tích ở hai mức: sản phẩm và nhóm hàng.
 
-Reading notes:
-- Phi compares co-purchase with what independent aisles would give. Large baskets contain more of
-  everything, which alone makes phi positive, so compare cells with each other, not only with 0.
-- Figure 06 explains runtime but does not measure it. It covers single items and candidate pairs
-  only. The FP-tree panel shows compression; the CSV also has the number of nodes.
+## Thuật toán
 
-## Tests
-Run the tests with `python -m pytest tests`.
+| Thuật toán | Ý tưởng | Ưu điểm | Nhược điểm |
+|---|---|---|---|
+| **Apriori** | Tạo các nhóm sản phẩm lớn dần, loại sớm nhóm không phổ biến | Dễ hiểu, dễ cài đặt | Quét dữ liệu nhiều lần, nhiều ứng viên |
+| **FP-Growth** | Nén đơn hàng vào cây FP-tree rồi tìm trên cây | Chỉ quét dữ liệu 2 lần, không sinh ứng viên | Cây lớn khi các đơn ít giống nhau |
+| **Eclat** | Lưu danh sách đơn hàng của từng sản phẩm, lấy phần giao | Không phải quét lại dữ liệu | Tốn bộ nhớ khi danh sách dài |
+| **dEclat** | Như Eclat, nhưng chỉ lưu phần khác nhau giữa các danh sách | Gọn hơn khi dữ liệu dày | Kém lợi khi dữ liệu thưa |
+
+Chi tiết và ví dụ từng bước: [docs/thuat-toan-luat-ket-hop.md](docs/thuat-toan-luat-ket-hop.md).
+
+## Kết quả so sánh
+
+Notebook: [kaggle_pipeline.ipynb](notebooks/kaggle_pipeline.ipynb)
+
+| Mức | Thuật toán | ~100 tập (giây) | ~1.000 tập (giây) | ~10.000 tập (giây) | ~100.000 tập (giây) | Bộ nhớ (MB) | 20.000 đơn (giây) | 50.000 đơn (giây) | 100.000 đơn (giây) | 200.000 đơn (giây) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Sản phẩm | Apriori | | | | | | | | | |
+| Sản phẩm | FP-Growth | | | | | | | | | |
+| Sản phẩm | Eclat | | | | | | | | | |
+| Sản phẩm | dEclat | | | | | | | | | |
+| Nhóm hàng | Apriori | | | | | | | | | |
+| Nhóm hàng | FP-Growth | | | | | | | | | |
+| Nhóm hàng | Eclat | | | | | | | | | |
+| Nhóm hàng | dEclat | | | | | | | | | |
+
+Bốn cột đầu là thời gian chạy khi số tập phổ biến tăng, đo trên 100.000 đơn. Bốn cột cuối là thời gian chạy khi số đơn hàng tăng.

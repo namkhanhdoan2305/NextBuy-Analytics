@@ -6,5 +6,9 @@ seed = 42
 # Benchmark sample sizes, in orders. Samples are nested: 20k is a subset of 50k, etc.
 sample_sizes = [20_000, 50_000, 100_000, 200_000]
 
+# Extra samples of one size with other seeds, to check that results do not depend on the sample.
+replicate_size = 100_000
+replicate_seeds = [43, 44]
+
 # Aisles with no physical meaning. Matched by name, removed at aisle level only.
 excluded_aisles = ["missing", "other"]

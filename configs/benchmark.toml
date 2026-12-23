@@ -1,0 +1,55 @@
+# Settings for src/experiments/pilot.py and src/experiments/benchmark.py
+
+[limits]
+timeout_s = 300       # one run, including starting Python and loading the data
+memory_limit_gb = 24  # one run, Linux only; 0 means no limit
+
+[run]
+budget_hours = 9      # after this, the remaining runs are recorded as skipped (Kaggle stops at 12 h)
+
+[pilot]
+size = 100_000
+# For each target, the support whose number of frequent itemsets is nearest is used.
+itemset_targets = [100, 1_000, 10_000, 100_000]
+max_support = 0.2
+min_orders = 50       # an itemset seen in fewer orders than this is not worth mining
+
+# Runtime and memory as min_support falls (RQ1a, and TID-lists against diffsets in RQ1c).
+[suites.support]
+size = 100_000
+engines = ["pyfim_basic", "pyfim_default"]
+repeats = 5
+
+# Runtime as the number of orders grows (RQ1b).
+[suites.scale]
+sizes = [20_000, 50_000, 100_000, 200_000]
+min_orders = 10       # lower than the pilot: this suite times the search, it does not mine rules
+engines = ["pyfim_basic", "pyfim_default"]
+repeats = 5
+
+# Eclat with a better written intersection: how much depends on the implementation?
+[suites.variants]
+size = 100_000
+algorithms = ["eclat"]
+engines = ["pyfim_tids"]
+repeats = 5
+
+# Our plain Python algorithms, which also count the work done (candidates, list entries, nodes).
+[suites.python]
+size = 20_000
+min_orders = 10
+engines = ["python"]
+repeats = 3
+
+# Other random samples, to see whether the conclusions depend on the sample.
+# Must match replicate_size and replicate_seeds in configs/data.toml.
+[suites.seeds]
+size = 100_000
+seeds = [43, 44]
+engines = ["pyfim_basic"]
+repeats = 3
+
+# Number of all, closed and maximal itemsets, mined with FP-Growth (RQ1c).
+[suites.condensed]
+size = 100_000
+repeats = 1

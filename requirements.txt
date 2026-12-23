@@ -1,5 +1,5 @@
 polars>=1.0
-pyfim
+pyfim==6.28
 numpy
 matplotlib
 pytest

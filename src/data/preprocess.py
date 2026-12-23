@@ -31,10 +31,10 @@ from pathlib import Path
 
 import polars as pl
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+from src.data.cache import KAGGLE_OUTPUT, REPO_ROOT
+
 DEFAULT_CONFIG = REPO_ROOT / "configs" / "data.toml"
 KAGGLE_INPUT = Path("/kaggle/input")
-KAGGLE_OUTPUT = Path("/kaggle/working/cache")
 RAW_FILES = (
     "aisles.csv",
     "orders.csv",
@@ -151,12 +151,6 @@ def save_pickle(obj: object, path: Path) -> None:
         pickle.dump(obj, f, protocol=pickle.HIGHEST_PROTOCOL)
 
 
-def load_baskets(path: Path | str) -> list[list[int]]:
-    """Load one cached basket file. Only open caches you created: pickle can run code."""
-    with Path(path).open("rb") as f:
-        return pickle.load(f)
-
-
 def run(raw: Path, out: Path, config: dict) -> dict:
     """Build every cache file in `out` and return the statistics written to stats.json."""
     out.mkdir(parents=True, exist_ok=True)
@@ -197,14 +191,24 @@ def run(raw: Path, out: Path, config: dict) -> dict:
             if name == "mine":
                 # Sorted ids plus the stdlib shuffle: the seed alone decides the samples, whatever
                 # the CSV row order or polars version.
-                shuffled = part["order_id"].to_list()
-                random.Random(config["seed"]).shuffle(shuffled)
-                for size in sorted(config["sample_sizes"]):
+                samples = [(config["seed"], size, "") for size in sorted(config["sample_sizes"])]
+                samples += [
+                    (seed, config["replicate_size"], f"_seed{seed}")
+                    for seed in config.get("replicate_seeds", [])
+                ]
+                shuffled: dict[int, list[int]] = {}
+                for seed, size, suffix in samples:
                     if size > part.height:
-                        print(f"skip sample {size:,}: only {part.height:,} orders")
+                        print(f"skip sample {size:,}{suffix}: only {part.height:,} orders")
                         continue
-                    ids = pl.DataFrame({"order_id": shuffled[:size]}, schema={"order_id": pl.Int32})
-                    write(f"bench_{size}", part.join(ids, on="order_id", how="semi").sort("order_id"))
+                    if seed not in shuffled:
+                        shuffled[seed] = part["order_id"].to_list()
+                        random.Random(seed).shuffle(shuffled[seed])
+                    ids = pl.DataFrame(
+                        {"order_id": shuffled[seed][:size]}, schema={"order_id": pl.Int32}
+                    )
+                    sample = part.join(ids, on="order_id", how="semi").sort("order_id")
+                    write(f"bench_{size}{suffix}", sample)
 
     names = {
         "product": dict(products.select("product_id", "product_name").iter_rows()),
