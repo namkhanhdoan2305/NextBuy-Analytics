@@ -11,7 +11,9 @@ test with at least 2 items at that level:
     2. Show the first known_share of them (at least 1, at most all but 1): X. Hide the rest: Y.
     3. Each method ranks items not in X; its first K are the recommendations R.
     4. hit@K = 1 if R and Y share an item, precision@K = |R & Y| / K, recall@K = |R & Y| / |Y|,
-       averaged over baskets. Precision divides by K even when a method returns fewer items.
+       f1@K = 2 * precision * recall / (precision + recall), or 0 without a hit; all computed
+       per basket, then averaged over baskets (so f1 is not the f1 of the averages). Precision
+       divides by K even when a method returns fewer items.
 
 Methods:
     rules          rules X' -> {c} with X' inside X and c not in X; c is scored by the best
@@ -43,7 +45,7 @@ from src.data.preprocess import load_baskets
 from src.experiments.common import LEVELS, load_config, parser, write_csv
 from src.experiments.rules import Rule, generate_rules
 
-METRICS = ("hit", "precision", "recall")
+METRICS = ("hit", "precision", "recall", "f1")
 RULE_METHODS = ("rules", "rules+popular")
 Case = tuple[tuple[int, ...], frozenset[int]]  # (shown items in cart order, hidden items)
 
@@ -138,16 +140,19 @@ class Score:
 
     def __init__(self) -> None:
         self.baskets = self.covered = self.recommended = 0
-        self.hit = self.precision = self.recall = 0.0
+        self.hit = self.precision = self.recall = self.f1 = 0.0
 
     def add(self, recommended: list[int], hidden: frozenset[int], k: int) -> None:
         hits = len(hidden.intersection(recommended))
+        precision, recall = hits / k, hits / len(hidden)
         self.baskets += 1
         self.covered += bool(recommended)
         self.recommended += len(recommended)
         self.hit += hits > 0
-        self.precision += hits / k
-        self.recall += hits / len(hidden)
+        self.precision += precision
+        self.recall += recall
+        if hits:
+            self.f1 += 2 * precision * recall / (precision + recall)
 
     def row(self) -> dict:
         n = self.baskets or 1

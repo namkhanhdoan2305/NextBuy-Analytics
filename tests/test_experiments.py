@@ -139,8 +139,20 @@ def test_popularity_pad_and_score():
     s = Score()
     s.add([1, 2], frozenset({2, 9}), k=4)  # 1 hit out of 2 hidden, 2 shown of K=4
     s.add([], frozenset({3}), k=4)
-    assert s.row() == {"baskets": 2, "hit": 0.5, "precision": 0.125, "recall": 0.25,
+    # Basket 1: precision 1/4, recall 1/2, f1 1/3. Basket 2: all 0.
+    assert s.row() == {"baskets": 2, "hit": 0.5, "precision": 0.125, "recall": 0.25, "f1": 0.16667,
                        "coverage": 0.5, "mean_recommended": 1.0}
+
+
+def test_f1_is_averaged_per_basket():
+    s = Score()
+    s.add([1, 2, 3, 4], frozenset({1, 2, 3, 4}), k=4)  # perfect: f1 1
+    s.add([5, 6, 7, 8], frozenset({1}), k=4)           # no hit: f1 0
+    row = s.row()
+    assert row["f1"] == 0.5
+    # The f1 of the averages (precision 0.5, recall 0.5) would also be 0.5 here, but not below.
+    s.add([1, 9, 9, 9], frozenset({1, 2}), k=4)        # precision 1/4, recall 1/2, f1 1/3
+    assert s.row()["f1"] == pytest.approx((1 + 0 + 1 / 3) / 3, abs=1e-5)
 
 
 def test_choose_prefers_higher_thresholds_on_ties():

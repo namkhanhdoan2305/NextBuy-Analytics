@@ -34,5 +34,5 @@ known_share = 0.5
 min_supports = { aisle = [0.005, 0.002, 0.001], product = [0.0005, 0.0002, 0.0001] }
 min_confidences = [0.02, 0.05, 0.1, 0.2]
 ks = [5, 10]
-select_metric = "recall"   # hit, precision or recall
+select_metric = "recall"   # hit, precision, recall or f1
 max_len = 3
