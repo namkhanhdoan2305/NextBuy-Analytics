@@ -8,7 +8,7 @@ import pytest
 from src.algorithms import available, load
 from src.algorithms.fpgrowth import fpgrowth
 from src.experiments import benchmark, evaluate, rules
-from src.experiments.evaluate import RuleRecommender, Score, cart_orders, choose, pad, popularity, split
+from src.experiments.evaluate import RuleRecommender, Score, Setting, cart_orders, choose, pad, popularity, split
 from src.experiments.rules import Rule, generate_rules
 
 TEXTBOOK = [[1, 2, 5], [2, 4], [2, 3], [1, 2, 4], [1, 3], [2, 3], [1, 3], [1, 2, 3, 5], [1, 2, 3]]
@@ -155,24 +155,71 @@ def test_f1_is_averaged_per_basket():
     assert s.row()["f1"] == pytest.approx((1 + 0 + 1 / 3) / 3, abs=1e-5)
 
 
-def test_choose_prefers_higher_thresholds_on_ties():
-    rows = [
-        {"method": "rules", "k": 5, "min_support": 0.01, "min_confidence": 0.1, "recall": 0.3},
-        {"method": "rules", "k": 5, "min_support": 0.02, "min_confidence": 0.1, "recall": 0.3},
-        {"method": "rules", "k": 5, "min_support": 0.01, "min_confidence": 0.2, "recall": 0.2},
-        {"method": "popular", "k": 5, "min_support": None, "min_confidence": None, "recall": 0.9},
+def test_ranker_max_alpha_0_matches_reference():
+    rng = random.Random(5)
+    rules_ = []
+    for a in range(1, 6):
+        for c in range(6, 16):
+            if rng.random() < 0.6:
+                rules_.append(Rule(frozenset({a}), frozenset({c}), 5, 0.1, rng.random(), rng.uniform(0.5, 3)))
+        for b in range(a + 1, 6):
+            for c in range(6, 16):
+                if rng.random() < 0.3:
+                    rules_.append(Rule(frozenset({a, b}), frozenset({c}), 5, 0.1, rng.random(), rng.uniform(0.5, 3)))
+    rec = RuleRecommender(rules_)
+    for known in [(1,), (1, 2), (2, 3, 5), (1, 2, 3, 4, 5), (4, 7)]:
+        expected = [i for i, _, _ in rec.ranked(known)]
+        ranker = rec.matches(known)
+        assert ranker.top(Setting(0.0, 0.0, "max", 0.0), 100) == expected
+        for c in (0.3, 0.7):
+            assert ranker.top(Setting(c, 0.0, "max", 0.0), 100) == [i for i, conf, _ in rec.ranked(known) if conf >= c]
+    assert rec.matches((99,)) is None
+
+
+def test_ranker_sum_lift_filter_and_alpha():
+    rules_ = [
+        Rule(frozenset({1}), frozenset({10}), 5, 0.1, 0.30, 1.0),
+        Rule(frozenset({2}), frozenset({10}), 5, 0.1, 0.30, 1.0),  # 10: two rules of 0.3
+        Rule(frozenset({1}), frozenset({11}), 5, 0.1, 0.50, 1.1),  # 11: one rule of 0.5
+        Rule(frozenset({2}), frozenset({12}), 5, 0.1, 0.20, 9.0),  # 12: weak but high lift
     ]
-    assert choose(rows, "recall") == {("rules", 5): (0.02, 0.1)}
+    ranker = RuleRecommender(rules_).matches((1, 2))
+    assert ranker.top(Setting(0.0, 0.0, "max", 0.0), 5) == [11, 10, 12]
+    assert ranker.top(Setting(0.0, 0.0, "sum", 0.0), 5) == [10, 11, 12]  # 0.6 beats 0.5
+    assert ranker.top(Setting(0.0, 1.05, "sum", 0.0), 5) == [11, 12]     # lift filter drops 10
+    # alpha 0.5: 12 weighs 0.2 * 3 = 0.6, 11 weighs 0.5 * 1.1 ** 0.5 = 0.52
+    assert ranker.top(Setting(0.0, 0.0, "max", 0.5), 5) == [12, 11, 10]
+    assert ranker.top(Setting(0.0, 0.0, "sum", 0.0), 2) == [10, 11]
+    assert ranker.top(Setting(0.9, 0.0, "sum", 0.0), 5) == []
+
+
+def test_choose_prefers_simpler_settings_on_ties():
+    base = {"method": "rules", "k": 5, "min_lift": 0.0, "aggregate": "max", "alpha": 0.0}
+    rows = [
+        {**base, "min_support": 0.01, "min_confidence": 0.1, "recall": 0.3},
+        {**base, "min_support": 0.02, "min_confidence": 0.1, "recall": 0.3},
+        {**base, "min_support": 0.01, "min_confidence": 0.2, "recall": 0.2},
+        {**base, "min_support": 0.02, "min_confidence": 0.1, "recall": 0.3, "aggregate": "sum"},
+        {**base, "min_support": 0.02, "min_confidence": 0.1, "recall": 0.3, "alpha": 0.5},
+        {"method": "popular", "k": 5, "min_support": None, "min_confidence": None, "min_lift": None,
+         "aggregate": None, "alpha": None, "recall": 0.9},
+    ]
+    assert choose(rows, "recall") == {("rules", 5): (0.02, 0.1, 0.0, "max", 0.0)}
+    rows.append({**base, "min_support": 0.01, "min_confidence": 0.1, "recall": 0.31, "aggregate": "sum", "alpha": 0.5})
+    assert choose(rows, "recall") == {("rules", 5): (0.01, 0.1, 0.0, "sum", 0.5)}
 
 
 def test_evaluate_run(cache, tmp_path):
     config = {"algorithm": "fpgrowth", "known_share": 0.5, "max_len": 3, "ks": [3, 5],
               "min_supports": {"aisle": [0.05, 0.1], "product": [0.02, 0.05]},
-              "min_confidences": [0.1, 0.3], "select_metric": "recall"}
+              "min_confidences": [0.1, 0.3], "min_lifts": [0.0, 1.2],
+              "scorers": [{"aggregate": "max", "alpha": 0.0}, {"aggregate": "sum", "alpha": 0.5}],
+              "select_metric": "f1"}
     out = tmp_path / "out"
     valid, test = evaluate.run(cache, out, config)
-    # Per level: popular for 2 K, plus 2 rule methods x 2 supports x 2 confidences x 2 K.
-    assert len(valid) == 2 * (2 + 2 * 2 * 2 * 2)
+    # Per level: popular for 2 K, plus 2 rule methods x 2 supports x 8 settings x 2 K
+    # (settings: 2 confidences x 2 lifts x 2 scorers).
+    assert len(valid) == 2 * (2 + 2 * 2 * 8 * 2)
     # Per level and K: the baseline and one chosen setting for each rule method.
     assert len(test) == 2 * 2 * 3
     assert {r["split"] for r in test} == {"test"}

@@ -87,7 +87,8 @@ Notes:
   then skips larger samples and lower supports for that algorithm. Memory is measured on Linux
   only. It warns if two algorithms find different numbers of itemsets on the same input.
 - `evaluate` shows the first half of each basket in cart order and hides the rest. It chooses
-  `min_support` and `min_confidence` on `valid`, then runs `test` once with those choices.
+  the rule thresholds (support, confidence, lift) and the way rules are scored (best rule or
+  sum of rules, weighted by lift or not) on `valid`, then runs `test` once with those choices.
 
 ## Tests
 Run the tests with `python -m pytest tests`.

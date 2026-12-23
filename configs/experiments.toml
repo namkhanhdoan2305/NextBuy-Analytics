@@ -33,6 +33,17 @@ known_share = 0.5
 # so the grid now reaches lower, keeping those chosen values as its top.
 min_supports = { aisle = [0.005, 0.002, 0.001], product = [0.0005, 0.0002, 0.0001] }
 min_confidences = [0.02, 0.05, 0.1, 0.2]
+min_lifts = [0.0, 1.2, 1.5]   # rules below the lift are dropped; 0 keeps every rule
+# How the rules that add the same item make its score. Each rule weighs
+# confidence * lift ** alpha; "max" keeps an item's best rule, "sum" adds all of them up.
+# max with alpha 0 is ranking by the best confidence alone.
+scorers = [
+    { aggregate = "max", alpha = 0.0 },
+    { aggregate = "max", alpha = 0.5 },
+    { aggregate = "sum", alpha = 0.0 },
+    { aggregate = "sum", alpha = 0.25 },
+    { aggregate = "sum", alpha = 0.5 },
+]
 ks = [5, 10]
 select_metric = "recall"   # hit, precision, recall or f1
 max_len = 3
