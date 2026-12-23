@@ -28,8 +28,11 @@ algorithm = "fpgrowth"
 known_share = 0.5
 # Grid searched on `valid`. Each method keeps, for each K, the pair that scores best on
 # `select_metric`; only those pairs are run on `test`.
-min_supports = { aisle = [0.02, 0.01, 0.005], product = [0.002, 0.001, 0.0005] }
-min_confidences = [0.05, 0.1, 0.2]
+# A first run on the full data chose the lowest support and confidence of the previous grid
+# (aisle [0.02, 0.01, 0.005], product [0.002, 0.001, 0.0005], confidence [0.05, 0.1, 0.2]),
+# so the grid now reaches lower, keeping those chosen values as its top.
+min_supports = { aisle = [0.005, 0.002, 0.001], product = [0.0005, 0.0002, 0.0001] }
+min_confidences = [0.02, 0.05, 0.1, 0.2]
 ks = [5, 10]
 select_metric = "recall"   # hit, precision or recall
 max_len = 3
