@@ -27,7 +27,7 @@ Chi tiết và ví dụ từng bước: [docs/thuat-toan-luat-ket-hop.md](docs/t
 
 ## Kết quả chính
 
-Báo cáo đầy đủ: [docs/bao-cao.md](docs/bao-cao.md). Notebook đã chạy trên Kaggle: [result_pipline.ipynb](notebooks/result_pipline.ipynb).
+Báo cáo đầy đủ: [docs/bao-cao.pdf](docs/bao-cao.pdf). Notebook đã chạy trên Kaggle: [result_pipline.ipynb](notebooks/result_pipline.ipynb).
 
 ### So sánh thuật toán
 
