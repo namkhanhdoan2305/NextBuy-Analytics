@@ -1,0 +1,596 @@
+% !TeX program = xelatex
+% Biên dịch bằng XeLaTeX (Overleaf: Menu > Compiler > XeLaTeX)
+\documentclass[10pt,a4paper]{article}
+\usepackage{fontspec}
+\setmainfont{texgyretermes-regular.otf}[
+  BoldFont=texgyretermes-bold.otf,
+  ItalicFont=texgyretermes-italic.otf,
+  BoldItalicFont=texgyretermes-bolditalic.otf]
+\setmonofont{lmmono10-regular.otf}[
+  BoldFont=lmmonolt10-bold.otf,
+  ItalicFont=lmmono10-italic.otf,
+  BoldItalicFont=lmmonolt10-boldoblique.otf]
+\usepackage[vietnamese]{babel}
+\usepackage[margin=1.6cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage[skip=5pt]{caption}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage[hidelinks]{hyperref}
+\addto\captionsvietnamese{\renewcommand{\refname}{Tài liệu tham khảo}}
+
+\graphicspath{{figures/}}
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{3em}
+\setlist{nosep,leftmargin=1.5em}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+% ==================== THÔNG TIN NHÓM: CHỈ CẦN ĐIỀN Ở ĐÂY ====================
+\newcommand{\SoNhom}{6}
+\newcommand{\TenA}{Doãn Nam Khánh} % nhóm trưởng
+\newcommand{\TenB}{Hoàng Huy Hoàng}
+\newcommand{\TenC}{Hà Huy Hưng}
+\newcommand{\TenD}{Trần Trung Hiếu}
+\newcommand{\MsvA}{24022360}
+\newcommand{\MsvB}{24022336}
+\newcommand{\MsvC}{24022348}
+\newcommand{\MsvD}{24022330}
+\def\GiangVien{TS. Bùi Ngọc Thăng} % điền tên giảng viên vào trong ngoặc; để trống thì bìa không hiện dòng này
+
+\begin{document}
+
+% ==================== TRANG BÌA ====================
+% Kiểu bìa theo mẫu https://github.com/leduyquang753/uet-graduation-latex (giấy phép MIT)
+\begin{titlepage}
+    \begin{tikzpicture}[overlay, remember picture]
+        \draw[line width=3pt] ($(current page.north west)+(2cm,-2cm)$) rectangle ($(current page.south east)+(-2cm,2cm)$);
+        \draw[line width=1pt] ($(current page.north west)+(2.15cm,-2.15cm)$) rectangle ($(current page.south east)+(-2.15cm,2.15cm)$);
+    \end{tikzpicture}\par
+    \centering
+    \vspace*{1cm}
+    {\fontsize{13}{17}\selectfont \textbf{ĐẠI HỌC QUỐC GIA HÀ NỘI}\par
+    \textbf{TRƯỜNG ĐẠI HỌC CÔNG NGHỆ}\par}
+    \vspace{1.2cm}
+    \includegraphics[width=3.2cm]{logo-uet.pdf}\par
+    \vspace{1.4cm}
+    {\fontsize{14}{18}\selectfont \textbf{BÁO CÁO MÔN HỌC}\par
+    \textbf{KHAI PHÁ DỮ LIỆU}\par}
+    \vspace{1.4cm}
+    {\fontsize{18}{24}\selectfont \textbf{PHÂN TÍCH GIỎ HÀNG SIÊU THỊ}\par
+    \textbf{BẰNG FP-GROWTH}\par}
+    \vspace{0.5cm}
+    {\fontsize{12}{16}\selectfont Tìm các sản phẩm hay được mua cùng nhau để gợi ý\\cách sắp xếp kệ hàng và combo khuyến mãi\par}
+    \vspace{1.8cm}
+    {\fontsize{13}{18}\selectfont \textbf{Nhóm \SoNhom}\par
+    \vspace{0.4cm}
+    \begin{tabular}{ll}
+        \toprule
+        \textbf{Thành viên} & \textbf{Mã sinh viên} \\
+        \midrule
+        \TenA{} (nhóm trưởng) & \MsvA \\
+        \TenB & \MsvB \\
+        \TenC & \MsvC \\
+        \TenD & \MsvD \\
+        \bottomrule
+    \end{tabular}\par
+    \ifx\GiangVien\empty\else\vspace{0.8cm}\textbf{Giảng viên: \GiangVien}\par\fi}
+    \vfill
+    {\fontsize{12}{16}\selectfont \textbf{HÀ NỘI, 2026}\par}
+    \vspace*{1cm}
+\end{titlepage}
+
+% ==================== NỘI DUNG ====================
+\setcounter{page}{2}
+\setcounter{tocdepth}{2}
+\tableofcontents
+\vspace{0.6cm}
+
+\section*{Tóm tắt}
+\addcontentsline{toc}{section}{Tóm tắt}
+
+Nhóm khai phá hơn 3 triệu đơn hàng của Instacart ở hai mức: nhóm hàng (aisle) để xếp kệ và sản phẩm để làm combo. Kết quả chính:
+
+\begin{itemize}
+\item \textbf{Chọn thuật toán:} ở mức nhóm hàng, FP-Growth nhanh nhất từ mốc khoảng 1.000 tập phổ biến trở lên và nhanh hơn Apriori 2,4 lần ở mốc khoảng 100.000 tập. Đổi lại, nó dùng nhiều bộ nhớ nhất. Ở mức sản phẩm, FP-Growth và Apriori gần ngang nhau.
+\item \textbf{Luật kết hợp:} có 611 luật giữa các nhóm hàng và 7.907 luật giữa các sản phẩm, trong đó 4.338 luật nối các sản phẩm khác nhóm hàng.
+\item \textbf{Xếp kệ:} 35 nhóm hàng được gom thành 6 khu vực. Cặp gắn kết nhất là sốt mì Ý và mì Ý khô (lift 4,43).
+\item \textbf{Combo:} các cặp nên thử gồm rau mùi và chanh xanh, sốt cà ri đỏ và nước cốt dừa, bánh pita chips và hummus.
+\item \textbf{Kiểm chứng:} trên 124.355 đơn chưa dùng để học, gợi ý theo luật đạt Recall@10 là 7,72\%, so với 5,64\% khi luôn gợi ý món bán chạy.
+\end{itemize}
+
+Mã nguồn: \url{https://github.com/namkhanhdoan2305/NextBuy-Analytics}. Mọi số liệu trong báo cáo lấy từ lần chạy trên Kaggle lưu ở \texttt{notebooks/result\_pipline.ipynb} (phiên bản code \texttt{a497d25}).
+
+% ==============================================================================
+\section{Bài toán}
+
+Một siêu thị có thể tăng số món trong mỗi giỏ bằng cách đặt các món hay mua cùng nhau ở gần nhau, hoặc bán chúng theo combo. Muốn vậy phải biết những món nào thật sự đi cùng nhau, thay vì chỉ cùng bán chạy.
+
+Báo cáo trả lời ba câu hỏi:
+
+\begin{enumerate}[beginpenalty=10000]
+\item FP-Growth có phù hợp với dữ liệu này hơn Apriori, Eclat và dEclat không, xét về thời gian và bộ nhớ?
+\item Những nhóm hàng và sản phẩm nào hay được mua cùng nhau, và từ đó nên xếp kệ, làm combo thế nào?
+\item Các luật tìm được có còn đúng trên những đơn hàng mới không?
+\end{enumerate}
+
+\subsection{Các độ đo}
+
+Luật $X \rightarrow Y$ nghĩa là đơn có $X$ thì thường có $Y$. Bảng~\ref{tab:do-do} nêu bốn độ đo dùng để đánh giá luật.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Các độ đo của luật $X \rightarrow Y$}
+\label{tab:do-do}
+\begin{tabular}{lL{6.2cm}L{8cm}}
+\toprule
+\textbf{Độ đo} & \textbf{Cách tính} & \textbf{Ý nghĩa} \\
+\midrule
+Support & Số đơn chứa cả $X$ và $Y$ / tổng số đơn & Luật xuất hiện nhiều đến đâu \\
+Confidence & Support của $X \cup Y$ / support của $X$ & Trong các đơn có $X$, bao nhiêu phần có $Y$ \\
+Lift & Confidence / support của $Y$ & Lớn hơn 1 nghĩa là mua cùng nhau nhiều hơn mức ngẫu nhiên \\
+Zhang & Từ $-1$ đến $1$ & Dương là hút nhau, âm là đẩy nhau \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Chỉ dùng confidence thì dễ nhầm: món nào cũng “dẫn tới” chuối, vì chuối có mặt trong rất nhiều đơn. Vì vậy các luật được lọc thêm bằng lift và Zhang~\cite{tan}.
+
+% ==============================================================================
+\section{Dữ liệu}
+
+Bộ Instacart Market Basket Analysis~\cite{instacart} có 3.214.874 đơn trong phần \texttt{prior}, 32.434.489 dòng sản phẩm, 49.688 sản phẩm và 134 nhóm hàng. Một đơn có trung bình 10,1 món.
+
+\subsection{Vấn đề và cách xử lý}
+
+\begin{itemize}
+\item \textbf{Dữ liệu rất thưa.} Nếu lưu thành bảng 0/1 thì 99,98\% số ô là 0, và 100.000 đơn đã cần khoảng 5 GB. Mỗi đơn vì thế được lưu thành danh sách mã sản phẩm.
+\item \textbf{Nhóm hàng bị đếm trùng.} 71,4\% số đơn có ít nhất hai món cùng nhóm. Đếm theo món thì “fresh fruits” có support 113,3\%, vượt quá 100\%. Đếm mỗi nhóm một lần trong một đơn thì con số đúng là 55,7\% (Hình~\ref{fig:support}).
+\item \textbf{Nhóm không có ý nghĩa.} Hai nhóm \texttt{missing} và \texttt{other} không giúp gì cho việc xếp kệ nên bị bỏ ở mức nhóm hàng.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\linewidth]{03_aisle_support.png}
+\caption{Support của 15 nhóm hàng phổ biến nhất, trước và sau khi bỏ đếm trùng}
+\label{fig:support}
+\end{figure}
+
+Support giảm rất nhanh theo thứ hạng (Hình~\ref{fig:long-tail}): chỉ khoảng 100 sản phẩm có mặt trong hơn 1\% số đơn. Muốn tìm được các cặp sản phẩm thì phải đặt ngưỡng support thấp, và đây là lý do tốc độ của thuật toán quan trọng.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\linewidth]{05_long_tail.png}
+\caption{Phân phối đuôi dài của sản phẩm và nhóm hàng}
+\label{fig:long-tail}
+\end{figure}
+
+\subsection{Chia dữ liệu theo thời gian}
+
+Đơn của mỗi khách được chia theo thứ tự mua, để không dùng đơn tương lai khi học.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Ba tập dữ liệu sau khi chia}
+\label{tab:chia}
+\begin{tabular}{llrrl}
+\toprule
+\textbf{Tập} & \textbf{Nội dung} & \textbf{Số đơn ban đầu} & \textbf{Số đơn còn lại} & \textbf{Dùng để} \\
+\midrule
+\texttt{mine} & Các đơn cũ & 3.008.665 & 3.008.087 & Tìm luật, đo tốc độ \\
+\texttt{valid} & Đơn \texttt{prior} cuối của mỗi khách & 206.209 & 195.426 & Chọn cấu hình gợi ý \\
+\texttt{test} & Đơn cuối cùng (\texttt{train}) & 131.209 & 124.355 & Đánh giá cuối \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các đơn bị loại gồm đơn chỉ có nhóm vô nghĩa, và đơn một món ở \texttt{valid}, \texttt{test} vì không thể vừa cho xem vừa giấu. Đơn một món vẫn được giữ trong \texttt{mine} để support không bị lệch.
+
+% ==============================================================================
+\section{Thuật toán}
+
+Cả bốn thuật toán đều tìm chính xác mọi tập phổ biến, nên cho cùng một kết quả và chỉ khác chi phí. Chúng cùng dựa trên một tính chất: nếu một tập không phổ biến thì mọi tập chứa nó cũng không phổ biến.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Bốn thuật toán được so sánh}
+\label{tab:thuat-toan}
+\begin{tabular}{lL{9.2cm}L{5.2cm}}
+\toprule
+\textbf{Thuật toán} & \textbf{Cách làm} & \textbf{Chi phí chính} \\
+\midrule
+Apriori~\cite{apriori} & Ghép tập nhỏ thành ứng viên lớn hơn, quét dữ liệu để đếm & Số ứng viên và số lần quét \\
+FP-Growth~\cite{fpgrowth} & Nén các đơn vào cây FP-tree rồi tìm trên cây & Số nút của cây \\
+Eclat~\cite{eclat} & Lưu danh sách đơn chứa mỗi món, đếm bằng phép giao & Độ dài các danh sách \\
+dEclat~\cite{declat} & Như Eclat nhưng lưu phần chênh lệch giữa các danh sách & Độ dài phần chênh lệch \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{FP-Growth hoạt động thế nào}
+
+\begin{enumerate}
+\item Quét lần một: đếm từng món, bỏ món không đủ ngưỡng, xếp các món còn lại từ phổ biến đến ít phổ biến.
+\item Quét lần hai: đưa từng đơn vào cây theo thứ tự đó. Các đơn có phần đầu giống nhau dùng chung nhánh.
+\item Với mỗi món, lấy các đường đi từ nó lên gốc.
+\item Dựng cây con từ các đường đi này rồi lặp lại.
+\end{enumerate}
+
+Ví dụ với 5 đơn ABC, AB, ACD, BCD, ABCE và ngưỡng 2 đơn. Món E chỉ có trong 1 đơn nên bị loại. Cây thu được ở Hình~\ref{fig:fptree}.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  every node/.style={draw, rounded corners=2pt, minimum width=1.1cm, minimum height=0.55cm, font=\small},
+  level distance=1.05cm,
+  level 1/.style={sibling distance=4.4cm},
+  level 2/.style={sibling distance=2.2cm}]
+\node {gốc}
+  child { node {A:4}
+    child { node {B:3} child { node {C:2} } }
+    child { node {C:1} child { node {D:1} } } }
+  child { node {B:1}
+    child { node {C:1} child { node {D:1} } } };
+\end{tikzpicture}
+\caption{FP-tree của ví dụ 5 đơn. Số sau dấu hai chấm là số đơn đi qua nút}
+\label{fig:fptree}
+\end{figure}
+
+Từ cây này tìm được 9 tập phổ biến: A, B, C, D, AB, AC, BC, CD và ABC. Cả bốn thuật toán đều cho đúng 9 tập này.
+
+% ==============================================================================
+\section{So sánh thuật toán}
+
+\subsection{Cách đo}
+
+\begin{itemize}
+\item Đo trên các mẫu ngẫu nhiên từ 20.000 đến 200.000 đơn lấy từ \texttt{mine}.
+\item Ngưỡng \texttt{min\_support} được chọn sao cho số tập phổ biến vào khoảng 100, 1.000, 10.000 và 100.000. Mức sản phẩm không đạt mốc cuối, vì ngưỡng khi đó sẽ thấp hơn 50 đơn.
+\item Mỗi lần đo chạy trong một tiến trình riêng. Mỗi cấu hình ở Bảng~\ref{tab:thoi-gian} đo 5 lần theo thứ tự xáo trộn, lấy trung vị.
+\item Bảng~\ref{tab:thoi-gian} dùng thư viện \texttt{pyfim} (viết bằng C) với các tối ưu thêm đã tắt, để so các thuật toán ở dạng gần bản gốc nhất. Bản Python tự viết dùng để đếm khối lượng việc.
+\end{itemize}
+
+\subsection{Thời gian và bộ nhớ}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Thời gian chạy (giây) và bộ nhớ (MB). Số in đậm là nhanh nhất trong cùng mức}
+\label{tab:thoi-gian}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{llrrrrrrrrr}
+\toprule
+ & & \multicolumn{4}{c}{\textbf{Theo số tập phổ biến}} & \multicolumn{4}{c}{\textbf{Theo số đơn hàng}} & \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}
+\textbf{Mức} & \textbf{Thuật toán} & $\sim$100 & $\sim$1.000 & $\sim$10.000 & $\sim$100.000 & 20.000 & 50.000 & 100.000 & 200.000 & \textbf{Bộ nhớ} \\
+\midrule
+Sản phẩm & Apriori & \textbf{0,243} & \textbf{0,288} & 0,469 & – & 0,148 & 0,237 & \textbf{0,459} & \textbf{0,850} & 29,0 \\
+ & FP-Growth & 0,262 & 0,316 & \textbf{0,446} & – & \textbf{0,072} & \textbf{0,197} & 0,473 & 0,978 & 28,1 \\
+ & Eclat & 0,285 & 1,06 & 5,19 & – & 1,22 & 2,68 & 5,17 & 10,19 & 14,5 \\
+ & dEclat & 0,294 & 1,25 & 6,68 & – & 1,44 & 3,34 & 6,62 & 13,45 & 15,0 \\
+\midrule
+Nhóm hàng & Apriori & \textbf{0,093} & 0,192 & 0,343 & 0,982 & 0,196 & 0,453 & 0,983 & 2,25 & 11,5 \\
+ & FP-Growth & 0,098 & \textbf{0,170} & \textbf{0,254} & \textbf{0,412} & \textbf{0,088} & \textbf{0,207} & \textbf{0,418} & \textbf{0,936} & 39,3 \\
+ & Eclat & 0,128 & 0,282 & 0,550 & 1,15 & 0,245 & 0,592 & 1,15 & 2,30 & 11,6 \\
+ & dEclat & 0,133 & 0,335 & 0,846 & 1,90 & 0,395 & 0,966 & 1,89 & 3,78 & 11,7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các cột theo số tập phổ biến đo trên 100.000 đơn. Các cột theo số đơn giữ nguyên ngưỡng thấp nhất và tăng số đơn. Bộ nhớ đo ở ngưỡng thấp nhất.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\linewidth]{07_benchmark_runtime.png}
+\caption{Thời gian chạy khi giảm \texttt{min\_support} (trục dọc thang log)}
+\label{fig:runtime}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\linewidth]{08_benchmark_scale.png}
+\caption{Thời gian chạy khi tăng số đơn hàng}
+\label{fig:scale}
+\end{figure}
+
+\textbf{Mức nhóm hàng.} FP-Growth nhanh nhất từ mốc khoảng 1.000 tập và khoảng cách rộng dần khi ngưỡng giảm (Hình~\ref{fig:runtime}). Ở mốc khoảng 100.000 tập, nó mất 0,412 giây, còn Apriori mất 0,982 giây. Khi tăng lên 200.000 đơn, FP-Growth vẫn nhanh hơn Apriori 2,4 lần (Hình~\ref{fig:scale}). Cái giá là bộ nhớ: 39,3 MB so với 11,5 MB.
+
+\textbf{Mức sản phẩm.} FP-Growth và Apriori gần ngang nhau. FP-Growth nhanh hơn khi có 20.000 và 50.000 đơn, Apriori nhanh hơn ở 200.000 đơn (0,850 so với 0,978 giây). Trên 100.000 đơn, khoảng 0,22 giây trong các con số này chỉ là thời gian chép dữ liệu vào \texttt{pyfim}. Eclat và dEclat ở cấu hình cơ bản chậm hơn FP-Growth hơn 10 lần ở mốc khoảng 10.000 tập.
+
+\subsection{Vì sao có sự khác biệt}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Khối lượng việc khi giảm ngưỡng, đếm bằng bản Python tự viết trên 20.000 đơn}
+\label{tab:khoi-luong}
+\begin{tabular}{lrrrrr}
+\toprule
+ & & \textbf{Apriori} & \textbf{FP-Growth} & \textbf{Eclat} & \textbf{dEclat} \\
+\textbf{Mức} & \texttt{min\_support} & (ứng viên) & (nút) & (mã đơn) & (mã đơn) \\
+\midrule
+Sản phẩm & 0,23\% & 288.045 & 72.479 & 135.172 & 278.026 \\
+Sản phẩm & 0,06\% & 4.881.780 & 170.813 & 294.260 & 1.243.009 \\
+Nhóm hàng & 0,56\% & 30.417 & 257.865 & 2.041.625 & 2.260.600 \\
+Nhóm hàng & 0,15\% & 235.029 & 881.406 & 6.118.477 & 5.714.426 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các đơn vị khác nhau nên chỉ so mức tăng của từng thuật toán. Ở mức sản phẩm, khi ngưỡng giảm từ 0,23\% xuống 0,06\%, số ứng viên của Apriori tăng gần 17 lần, còn số nút của FP-Growth chỉ tăng 2,4 lần. Với bản Python, Apriori vì thế mất 12,53 giây còn FP-Growth mất 1,06 giây.
+
+dEclat không có lợi ở mức sản phẩm: dữ liệu quá thưa nên phần chênh lệch dài hơn cả danh sách gốc, phải lưu nhiều hơn Eclat 4,2 lần.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{06_cost_drivers.png}
+\caption{Số cặp ứng viên, độ nén của FP-tree và độ dài TID-list khi giảm ngưỡng}
+\label{fig:cost}
+\end{figure}
+
+\subsection{Kết luận có phụ thuộc cách cài đặt không}
+\label{sec:cai-dat}
+
+Có, và cần nói rõ điều này:
+
+\begin{itemize}
+\item Với cấu hình mặc định của \texttt{pyfim}, Eclat tự chọn cách làm phù hợp và nhanh nhất ở mức sản phẩm tại ngưỡng 0,23\% và 0,06\% (0,308 và 0,398 giây).
+\item Với bản Python tự viết, Eclat nhanh nhất ở mức nhóm hàng.
+\item Với cả hai cấu hình \texttt{pyfim}, FP-Growth nhanh nhất ở mức nhóm hàng từ ngưỡng 1,7\% trở xuống. Hai mẫu ngẫu nhiên khác, đo ở ngưỡng 0,56\%, cũng cho kết quả này.
+\end{itemize}
+
+Nhóm chọn FP-Growth vì nó ổn định: trong Bảng~\ref{tab:thoi-gian}, nó luôn nhanh nhất hoặc gần nhanh nhất ở cả hai mức, và thời gian tăng chậm khi ngưỡng giảm. Điều đó cần thiết, vì muốn tìm combo phải dùng ngưỡng thấp.
+
+% ==============================================================================
+\section{Luật kết hợp}
+\label{sec:luat}
+
+Luật được học từ 3.008.087 đơn của tập \texttt{mine} bằng FP-Growth, với các ngưỡng ở Bảng~\ref{tab:nguong}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Ngưỡng lọc luật và số luật còn lại}
+\label{tab:nguong}
+\begin{tabular}{lrr}
+\toprule
+ & \textbf{Nhóm hàng (xếp kệ)} & \textbf{Sản phẩm (combo)} \\
+\midrule
+Support tối thiểu & 1\% & 0,03\% (khoảng 900 đơn) \\
+Confidence tối thiểu & 10\% & 10\% \\
+Lift tối thiểu & 1,2 & 1,5 \\
+Zhang tối thiểu & 0,1 & 0,1 \\
+Số món tối đa trong một luật & 2 & 3 \\
+\midrule
+\textbf{Số luật còn lại} & \textbf{611} & \textbf{7.907} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Luật thừa cũng bị bỏ: nếu $X' \rightarrow Y$ đã có confidence bằng hoặc cao hơn thì không giữ $X \rightarrow Y$ với $X$ chứa $X'$. Mỗi tập chỉ giữ một chiều, là chiều có confidence cao nhất.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Mười cặp nhóm hàng có lift cao nhất}
+\label{tab:luat-nhom}
+\begin{tabular}{llrrrrr}
+\toprule
+\textbf{Mua} & \textbf{Thường mua thêm} & \textbf{Số đơn} & \textbf{Support} & \textbf{Confidence} & \textbf{Lift} & \textbf{Zhang} \\
+\midrule
+pasta sauce & dry pasta & 57.920 & 1,925\% & 31,2\% & 4,43 & 0,83 \\
+canned meals beans & canned jarred vegetables & 54.542 & 1,813\% & 26,1\% & 3,57 & 0,77 \\
+spices seasonings & canned jarred vegetables & 32.268 & 1,073\% & 20,7\% & 2,83 & 0,68 \\
+canned jarred vegetables & soup broth bouillon & 49.372 & 1,641\% & 22,4\% & 2,71 & 0,68 \\
+spices seasonings & fresh herbs & 38.961 & 1,295\% & 25,0\% & 2,68 & 0,66 \\
+frozen appetizers sides & frozen meals & 30.357 & 1,009\% & 19,6\% & 2,68 & 0,66 \\
+fruit vegetable snacks & energy granola bars & 31.743 & 1,055\% & 22,8\% & 2,63 & 0,65 \\
+tortillas flat bread & canned meals beans & 30.689 & 1,02\% & 18,2\% & 2,62 & 0,66 \\
+breakfast bakery & other creams cheeses & 46.561 & 1,548\% & 22,5\% & 2,60 & 0,66 \\
+dry pasta & canned jarred vegetables & 39.910 & 1,327\% & 18,8\% & 2,57 & 0,66 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Đọc dòng đầu: trong 100 đơn có sốt mì Ý, khoảng 31 đơn có cả mì Ý khô, gấp 4,43 lần tỷ lệ mua mì Ý khô chung.
+
+Ở mức sản phẩm, các luật có lift cao nhất phần lớn nối các vị khác nhau của cùng một món, ví dụ sữa chua hạnh nhân vị việt quất và vị dâu. Vì vậy luật combo chỉ lấy các sản phẩm khác nhóm hàng, còn lại 4.338 luật.
+
+% ==============================================================================
+\section{Đề xuất}
+
+\subsection{Sắp xếp kệ hàng}
+
+Từ 45 cặp nhóm hàng gắn kết nhất, thuật toán phân cụm Greedy Modularity gom 35 nhóm hàng thành 6 khu vực (Hình~\ref{fig:network} và Bảng~\ref{tab:khu-vuc}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.72\linewidth]{09_aisle_network.png}
+\caption{Mạng lưới nhóm hàng. Mỗi màu là một khu vực, cạnh càng dày thì lift càng cao}
+\label{fig:network}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Sáu khu vực kệ hàng}
+\label{tab:khu-vuc}
+\begin{tabular}{lccL{7.6cm}L{4.8cm}}
+\toprule
+\textbf{Khu vực} & \textbf{Số kệ} & \textbf{Lift TB} & \textbf{Các nhóm hàng nên đặt liền kề} & \textbf{Liên kết mạnh nhất} \\
+\midrule
+Zone 1 & 9 & 2,10 & crackers, chips pretzels, fruit vegetable snacks, fresh dips tapenades, energy granola bars, cookies cakes, popcorn jerky, preserved dips spreads, instant foods & energy granola bars $\leftrightarrow$ fruit vegetable snacks (lift 2,63) \\
+\addlinespace
+Zone 2 & 9 & 2,61 & fresh herbs, canned jarred vegetables, canned meals beans, dry pasta, soup broth bouillon, spices seasonings, pasta sauce, tortillas flat bread, fresh vegetables & dry pasta $\leftrightarrow$ pasta sauce (lift 4,43) \\
+\addlinespace
+Zone 3 & 8 & 2,14 & frozen breakfast, lunch meat, frozen meals, hot dogs bacon sausage, packaged cheese, cereal, frozen appetizers sides, bread & frozen meals $\leftrightarrow$ frozen appetizers sides (lift 2,68) \\
+\addlinespace
+Zone 4 & 5 & 2,26 & baking ingredients, other creams cheeses, butter, oils vinegars, breakfast bakery & breakfast bakery $\leftrightarrow$ other creams cheeses (lift 2,60) \\
+\addlinespace
+Zone 5 & 2 & 2,06 & granola, yogurt & yogurt $\leftrightarrow$ granola (lift 2,06) \\
+\addlinespace
+Zone 6 & 2 & 1,97 & soy lactosefree, tofu meat alternatives & soy lactosefree $\leftrightarrow$ tofu meat alternatives (lift 1,97) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cách áp dụng:
+
+\begin{itemize}
+\item Zone 2 là khu nấu ăn: đặt sốt mì Ý cạnh mì Ý khô, đặt rau củ đóng hộp, đậu đóng hộp và nước dùng gần nhau.
+\item Zone 1 là khu đồ ăn vặt: đặt thanh granola cạnh snack trái cây.
+\item Zone 4 là khu làm bánh và bữa sáng: đặt phô mai kem (other creams cheeses) gần bánh mì ăn sáng.
+\item Rau tươi và trái cây tươi có mặt cùng nhau trong 31,75\% số đơn. Đây là nhóm hàng thiết yếu, nên siêu thị có thể thử dùng chúng để dẫn khách đi qua các kệ khác. Hiệu quả của cách này cần kiểm chứng tại cửa hàng.
+\end{itemize}
+
+\subsection{Combo khuyến mãi}
+
+Bảng~\ref{tab:combo} là các combo nhóm chọn từ hai bảng đề xuất trong notebook: combo có nhiều đơn và combo gắn kết mạnh.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Các combo nên thử}
+\label{tab:combo}
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{L{4.3cm}L{3.9cm}rrrL{3.9cm}}
+\toprule
+\textbf{Mua} & \textbf{Tặng kèm hoặc giảm giá} & \textbf{Số đơn} & \textbf{Confidence} & \textbf{Lift} & \textbf{Gợi ý dùng} \\
+\midrule
+Organic Raspberries & Organic Strawberries & 31.583 & 24,6\% & 2,97 & Combo quả mọng, phù hợp khuyến mãi rộng \\
+Organic Yellow Onion & Organic Hass Avocado & 18.816 & 17,7\% & 2,63 & Làm salad, guacamole \\
+Organic Cilantro & Limes & 16.146 & 25,1\% & 5,75 & Nấu món Mexico, món Á \\
+Organic Garlic & Limes & 14.981 & 14,5\% & 3,32 & Gia vị nấu ăn \\
+Organic Simply Naked Pita Chips & Roasted Pine Nut Hummus & 1.389 & 16,6\% & 47,61 & Đồ ăn nhẹ, bánh và sốt chấm \\
+Authentic Red Curry Paste & Organic Coconut Milk & 971 & 26,5\% & 31,17 & Combo nấu cà ri \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Cột “Gợi ý dùng” là suy luận của nhóm về mục đích mua, không phải thông tin có trong dữ liệu.
+
+Ba loại luật nhóm không đưa vào bảng, dù chúng xếp hạng cao:
+
+\begin{itemize}
+\item \textbf{Cùng món khác vị.} Các cặp sữa chua “Oh My Yog!” có lift 724,71 và 527,89, và cặp nước ép có ga vị mâm xôi đen với vị quýt có lift 105,25. Chúng lọt qua bộ lọc khác nhóm hàng vì được xếp ở hai nhóm khác nhau. Loại này hợp với khuyến mãi “mua nhiều vị giảm giá” hơn.
+\item \textbf{Luật dẫn tới chuối.} Organic Baby Spinach $\rightarrow$ Bag of Organic Bananas có nhiều đơn nhất (46.843) nhưng lift chỉ 1,75. Khách vốn đã hay mua chuối, nên giảm giá thêm có thể ít tác dụng.
+\item \textbf{Luật khó giải thích hoặc giống nhau về công dụng}, ví dụ hai loại snack trộn Pub Mix $\rightarrow$ Trail Mix.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.68\linewidth]{10_combo_landscape.png}
+\caption{Support và lift của các combo khác nhóm hàng. Combo có lift rất cao thường có rất ít đơn}
+\label{fig:combo}
+\end{figure}
+
+% ==============================================================================
+\section{Kiểm chứng trên đơn hàng mới}
+
+Để biết luật có còn đúng với đơn mới không, nhóm cho xem nửa đầu mỗi giỏ và dùng luật để đoán nửa còn lại. Cách làm này được so với việc luôn gợi ý những món bán chạy nhất chưa có trong giỏ.
+
+\begin{itemize}
+\item \textbf{Hit@K:} tỷ lệ đơn đoán đúng ít nhất một món trong K món gợi ý.
+\item \textbf{Precision@K:} số món đoán đúng chia cho K.
+\item \textbf{Recall@K:} số món đoán đúng chia cho số món bị giấu.
+\item \textbf{F1@K:} trung bình điều hoà của precision và recall, tính theo từng đơn rồi lấy trung bình.
+\end{itemize}
+
+Cấu hình được chọn trên 50.000 đơn của \texttt{valid}: ngưỡng support 0,01\%, điểm của mỗi món là tổng của $\text{confidence} \times \sqrt{\text{lift}}$ trên các luật khớp. Phần này dùng mọi luật có lift lớn hơn 1, không chỉ các luật đã lọc ở Mục~\ref{sec:luat}. Tập \texttt{test} không tham gia vào việc chọn cấu hình.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Kết quả trên 124.355 đơn của tập \texttt{test}}
+\label{tab:kiem-chung}
+\begin{tabular}{clrrrrr}
+\toprule
+\textbf{K} & \textbf{Cách gợi ý} & \textbf{Hit} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Số sản phẩm được gợi ý} \\
+\midrule
+5 & Món bán chạy & 15,35\% & 3,38\% & 3,61\% & 3,09\% & 13 \\
+5 & Chỉ luật kết hợp & 18,93\% & 4,34\% & 4,93\% & 4,06\% & 1.141 \\
+5 & Luật kết hợp + bổ sung bán chạy & \textbf{19,15\%} & \textbf{4,39\%} & \textbf{5,06\%} & \textbf{4,13\%} & 1.141 \\
+\midrule
+10 & Món bán chạy & 22,93\% & 2,76\% & 5,64\% & 3,34\% & 18 \\
+10 & Chỉ luật kết hợp & 27,12\% & 3,42\% & 7,47\% & 4,21\% & 1.259 \\
+10 & Luật kết hợp + bổ sung bán chạy & \textbf{27,59\%} & \textbf{3,47\%} & \textbf{7,72\%} & \textbf{4,29\%} & 1.259 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item Ở K = 5, Recall tăng 1,45 ± 0,07 điểm phần trăm và F1 tăng 1,04 ± 0,04 điểm phần trăm so với món bán chạy (khoảng tin cậy 95\%).
+\item Ở K = 10, Recall tăng 2,07 ± 0,08 điểm phần trăm và F1 tăng 0,95 ± 0,03 điểm phần trăm.
+\item 94,99\% số đơn có ít nhất một luật dùng được.
+\item Luật gợi ý được 1.259 sản phẩm khác nhau, còn cách bán chạy chỉ xoay quanh 18 sản phẩm.
+\end{itemize}
+
+So theo tỷ lệ, Recall@10 tăng khoảng 37\% và F1@10 tăng khoảng 28\%. Vậy luật có mang thông tin thật về hành vi mua. Tuy nhiên giá trị tuyệt đối còn thấp, vì phải chọn 10 trong gần 50.000 sản phẩm và chỉ dựa vào giỏ hiện tại, không dùng lịch sử mua của khách. Kết quả này đủ để xác nhận luật có ích, chưa đủ để dùng làm một hệ thống gợi ý hoàn chỉnh.
+
+% ==============================================================================
+\section{Hạn chế}
+
+\begin{itemize}
+\item \textbf{Dữ liệu từ ứng dụng, không phải siêu thị thật.} Nhóm hàng (\texttt{aisle}) là danh mục trên ứng dụng. Khi xếp kệ thật còn phải xét tủ mát, tủ đông và diện tích.
+\item \textbf{Mua cùng nhau không có nghĩa là combo sẽ tăng doanh thu.} Giảm giá cho những cặp khách vốn đã mua chung có thể chỉ làm giảm lợi nhuận. Cần thử nghiệm A/B hoặc thử ở vài cửa hàng trước.
+\item \textbf{Không có giá và lợi nhuận}, nên chưa biết combo nào có lãi nhất.
+\item \textbf{Khách mua nhiều có ảnh hưởng lớn hơn.} Mỗi đơn được tính như nhau, nên khách đặt nhiều đơn góp nhiều hơn vào luật.
+\item \textbf{Ngưỡng support được chọn ở phần gợi ý là mức thấp nhất đã thử} (0,01\%), nên có thể chưa phải mức tốt nhất.
+\item \textbf{Kết quả tốc độ gắn với bản cài đặt và dữ liệu này}, như đã nêu ở Mục~\ref{sec:cai-dat}.
+\end{itemize}
+
+% ==============================================================================
+\section{Kết luận}
+
+\begin{enumerate}
+\item FP-Growth phù hợp với bài toán. Nó nhanh nhất ở mức nhóm hàng khi ngưỡng thấp, gần ngang Apriori ở mức sản phẩm, và đổi lại tốn bộ nhớ hơn.
+\item Các luật tìm được đủ rõ để đề xuất 6 khu vực kệ hàng và một danh sách combo cụ thể. Luật có lift cao nhất vẫn phải xem lại bằng tay, vì nhiều luật chỉ là cùng món khác vị.
+\item Luật vẫn đúng trên đơn hàng mới: gợi ý theo luật tốt hơn gợi ý món bán chạy ở mọi độ đo.
+\end{enumerate}
+
+Hướng phát triển: thêm lịch sử mua của khách vào phần gợi ý, dùng giá và lợi nhuận để chọn combo (High-Utility Itemset Mining), và thử nghiệm combo trong thực tế.
+
+% ==============================================================================
+\section{Phân công}
+
+% Sửa phần việc của từng người ở bảng dưới.
+\begin{table}[H]
+\centering
+\small
+\caption{Phân công công việc trong nhóm}
+\label{tab:phan-cong}
+\begin{tabular}{llL{10.5cm}}
+\toprule
+\textbf{Thành viên} & \textbf{Mã sinh viên} & \textbf{Công việc} \\
+\midrule
+\TenA & \MsvA & Tiền xử lý dữ liệu; cài đặt và so sánh các thuật toán; sinh luật, đề xuất xếp kệ và combo; kiểm chứng; chạy thí nghiệm trên Kaggle \\
+\addlinespace
+\TenB & \MsvB & Cài đặt Apriori và kiểm thử, đối chiếu kết quả với thư viện \texttt{pyfim}; tìm luật và đánh giá gợi ý ở mức nhóm hàng bằng Apriori; viết báo cáo riêng về Apriori \\
+\addlinespace
+\TenC & \MsvC & Cài đặt FP-Growth và các thí nghiệm riêng cho FP-Growth; viết README và báo cáo \\
+\addlinespace
+\TenD & \MsvD & Cài đặt Eclat với hai cách lưu danh sách đơn (tidset và bitset) và kiểm thử; viết chương trình chạy Eclat từ dòng lệnh và hướng dẫn sử dụng \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{9}
+\raggedright\small
+\setlength{\itemsep}{1pt}
+\bibitem{instacart} Instacart Market Basket Analysis. Kaggle. \url{https://www.kaggle.com/datasets/psparks/instacart-market-basket-analysis}
+\bibitem{apriori} R. Agrawal, R. Srikant. \textit{Fast Algorithms for Mining Association Rules in Large Databases}. VLDB, 1994. \url{https://vldb.org/conf/1994/P487.PDF}
+\bibitem{fpgrowth} J. Han, J. Pei, Y. Yin. \textit{Mining Frequent Patterns without Candidate Generation}. SIGMOD, 2000. \url{https://doi.org/10.1145/335191.335372}
+\bibitem{eclat} M. J. Zaki. \textit{Scalable Algorithms for Association Mining}. IEEE TKDE, 2000. \url{https://doi.org/10.1109/69.846291}
+\bibitem{declat} M. J. Zaki, K. Gouda. \textit{Fast Vertical Mining Using Diffsets}. KDD, 2003. \url{https://doi.org/10.1145/956750.956788}
+\bibitem{tan} P.-N. Tan, V. Kumar, J. Srivastava. \textit{Selecting the Right Interestingness Measure for Association Patterns}. KDD, 2002. \url{https://doi.org/10.1145/775047.775053}
+\end{thebibliography}
+
+\end{document}
