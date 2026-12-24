@@ -2,4 +2,5 @@ polars>=1.0
 pyfim==6.28
 numpy
 matplotlib
+networkx>=3.0
 pytest

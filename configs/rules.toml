@@ -1,0 +1,29 @@
+# Settings for src/experiments/rules.py and src/experiments/recommend.py
+
+# Shelf layout: pairs of aisles.
+[aisle]
+min_support = 0.01
+min_confidence = 0.1
+min_lift = 1.2
+min_zhang = 0.1
+max_items = 2
+shown = 10
+
+# Combos: two or three products.
+[product]
+min_support = 0.0003   # about 900 of the 3 million orders
+min_confidence = 0.1
+min_lift = 1.5
+min_zhang = 0.1
+max_items = 3
+shown = 10
+
+# Recommending products to complete a cart.
+[recommend]
+min_supports = [0.0001, 0.0003, 0.001]                # chosen on valid
+scores = ["confidence", "conf_lift", "sum", "sum_lift"]  # chosen on valid
+max_items = 3
+ks = [5, 10]
+tune_k = 10            # the choice with the best recall at this K wins
+valid_orders = 50_000  # random part of valid used for the choice
+seed = 42

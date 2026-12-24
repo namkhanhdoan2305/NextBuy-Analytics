@@ -31,13 +31,25 @@ Notebook: [kaggle_pipeline.ipynb](notebooks/kaggle_pipeline.ipynb)
 
 | Mức | Thuật toán | ~100 tập (giây) | ~1.000 tập (giây) | ~10.000 tập (giây) | ~100.000 tập (giây) | Bộ nhớ (MB) | 20.000 đơn (giây) | 50.000 đơn (giây) | 100.000 đơn (giây) | 200.000 đơn (giây) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Sản phẩm | Apriori | | | | | | | | | |
-| Sản phẩm | FP-Growth | | | | | | | | | |
-| Sản phẩm | Eclat | | | | | | | | | |
-| Sản phẩm | dEclat | | | | | | | | | |
-| Nhóm hàng | Apriori | | | | | | | | | |
-| Nhóm hàng | FP-Growth | | | | | | | | | |
-| Nhóm hàng | Eclat | | | | | | | | | |
-| Nhóm hàng | dEclat | | | | | | | | | |
+| Sản phẩm | Apriori | **0,254** | **0,303** | **0,453** | – | 29,0 | 0,141 | 0,244 | **0,452** | **0,843** |
+| Sản phẩm | FP-Growth | **0,254** | 0,327 | 0,460 | – | 28,0 | **0,069** | **0,205** | 0,462 | 0,984 |
+| Sản phẩm | Eclat | 0,283 | 1,01 | 4,88 | – | **14,5** | 1,14 | 2,51 | 4,91 | 9,63 |
+| Sản phẩm | dEclat | 0,291 | 1,21 | 6,45 | – | 14,9 | 1,39 | 3,22 | 6,45 | 12,89 |
+| Nhóm hàng | Apriori | **0,095** | 0,186 | 0,326 | 0,910 | **11,5** | 0,192 | 0,444 | 0,937 | 2,20 |
+| Nhóm hàng | FP-Growth | 0,098 | **0,170** | **0,254** | **0,405** | 39,3 | **0,085** | **0,198** | **0,412** | **0,879** |
+| Nhóm hàng | Eclat | 0,128 | 0,274 | 0,536 | 1,11 | **11,5** | 0,234 | 0,571 | 1,11 | 2,21 |
+| Nhóm hàng | dEclat | 0,137 | 0,325 | 0,822 | 1,84 | 11,8 | 0,382 | 0,933 | 1,84 | 3,66 |
 
-Bốn cột đầu là thời gian chạy khi số tập phổ biến tăng, đo trên 100.000 đơn. Bốn cột cuối là thời gian chạy khi số đơn hàng tăng.
+Đo trên Kaggle bằng thư viện `pyfim`, cấu hình tắt các tối ưu thêm (`pyfim_basic`). Số in đậm là tốt nhất trong cùng mức.
+
+- Các cột "tập": thời gian khi số tập phổ biến tăng, đo trên 100.000 đơn. Mức sản phẩm không đạt được mốc 100.000 tập với ngưỡng tối thiểu 50 đơn.
+- Các cột "đơn": thời gian khi số đơn hàng tăng, giữ nguyên `min_support`.
+- Bộ nhớ: đo ở `min_support` thấp nhất.
+
+### Nhận xét
+
+- **Mức nhóm hàng:** FP-Growth nhanh nhất từ mốc 1.000 tập trở lên. Ở mốc 100.000 tập, nó nhanh hơn Apriori khoảng 2,2 lần nhưng tốn bộ nhớ nhất.
+- **Mức sản phẩm:** Apriori và FP-Growth gần như ngang nhau trên 100.000 đơn. FP-Growth nhanh hơn khi ít đơn, Apriori nhanh hơn ở 200.000 đơn.
+- **Eclat** phụ thuộc nhiều vào cách cài đặt. Với 10.000 tập ở mức sản phẩm, cấu hình cơ bản mất 4,88 giây, còn cấu hình mặc định của `pyfim` chỉ mất 0,39 giây và nhanh nhất.
+- **dEclat** chậm hơn Eclat ở mọi mốc. Ở mức sản phẩm, dữ liệu rất thưa nên dEclat phải lưu nhiều hơn Eclat khoảng 4 lần.
+- Các thuật toán đều cho cùng kết quả.
