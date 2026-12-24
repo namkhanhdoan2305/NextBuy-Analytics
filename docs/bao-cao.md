@@ -170,7 +170,7 @@ Có, và cần nói rõ điều này:
 - Với bản Python tự viết, Eclat nhanh nhất ở mức nhóm hàng.
 - Với cả hai cấu hình `pyfim`, FP-Growth nhanh nhất ở mức nhóm hàng từ ngưỡng 1,7% trở xuống. Hai mẫu ngẫu nhiên khác, đo ở ngưỡng 0,56%, cũng cho kết quả này.
 
-Nhóm chọn FP-Growth vì nó ổn định: luôn nhanh nhất hoặc gần nhanh nhất ở cả hai mức khi dùng `pyfim`, và chi phí tăng chậm khi ngưỡng giảm. Điều đó cần thiết, vì muốn tìm combo phải dùng ngưỡng thấp.
+Nhóm chọn FP-Growth vì nó ổn định: trong bảng 1, nó luôn nhanh nhất hoặc gần nhanh nhất ở cả hai mức, và thời gian tăng chậm khi ngưỡng giảm. Điều đó cần thiết, vì muốn tìm combo phải dùng ngưỡng thấp.
 
 ## 5. Luật kết hợp
 
@@ -229,10 +229,10 @@ Từ 45 cặp nhóm hàng gắn kết nhất, thuật toán phân cụm Greedy M
 
 Cách áp dụng:
 
-- Khu 2 là khu nấu ăn: đặt sốt mì Ý cạnh mì Ý khô, đặt rau củ đóng hộp, đậu đóng hộp và nước dùng gần nhau.
-- Khu 1 là khu đồ ăn vặt: đặt thanh granola cạnh snack trái cây.
-- Khu 4 là khu làm bánh và bữa sáng: đặt phô mai kem (`other creams cheeses`) gần bánh mì ăn sáng.
-- Rau tươi và trái cây tươi có mặt cùng nhau trong 31,75% số đơn. Khách thường mua cả hai dù đặt ở đâu, nên siêu thị có thể cân nhắc dùng chúng để dẫn khách đi qua các kệ khác.
+- Zone 2 là khu nấu ăn: đặt sốt mì Ý cạnh mì Ý khô, đặt rau củ đóng hộp, đậu đóng hộp và nước dùng gần nhau.
+- Zone 1 là khu đồ ăn vặt: đặt thanh granola cạnh snack trái cây.
+- Zone 4 là khu làm bánh và bữa sáng: đặt phô mai kem (`other creams cheeses`) gần bánh mì ăn sáng.
+- Rau tươi và trái cây tươi có mặt cùng nhau trong 31,75% số đơn. Đây là nhóm hàng thiết yếu, nên siêu thị có thể thử dùng chúng để dẫn khách đi qua các kệ khác. Hiệu quả của cách này cần kiểm chứng tại cửa hàng.
 
 ### 6.2. Combo khuyến mãi
 
@@ -254,8 +254,8 @@ Cột "gợi ý dùng" là suy luận của nhóm về mục đích mua, không 
 Ba loại luật nhóm không đưa vào bảng, dù chúng xếp hạng cao:
 
 - **Cùng món khác vị.** Các cặp sữa chua "Oh My Yog!" có lift 724,71 và 527,89, và cặp nước ép có ga vị mâm xôi đen với vị quýt có lift 105,25. Chúng lọt qua bộ lọc khác nhóm hàng vì được xếp ở hai nhóm khác nhau. Loại này hợp với khuyến mãi "mua nhiều vị giảm giá" hơn.
-- **Luật dẫn tới chuối.** Organic Baby Spinach → Bag of Organic Bananas có nhiều đơn nhất (46.843) nhưng lift chỉ 1,75. Khách vốn đã hay mua chuối, nên giảm giá thêm ít có tác dụng.
-- **Luật khó giải thích hoặc giống nhau về công dụng**, ví dụ hai loại hạt trộn Pub Mix → Trail Mix.
+- **Luật dẫn tới chuối.** Organic Baby Spinach → Bag of Organic Bananas có nhiều đơn nhất (46.843) nhưng lift chỉ 1,75. Khách vốn đã hay mua chuối, nên giảm giá thêm có thể ít tác dụng.
+- **Luật khó giải thích hoặc giống nhau về công dụng**, ví dụ hai loại snack trộn Pub Mix → Trail Mix.
 
 ![Support và lift của các combo khác nhóm hàng](images/10_combo_landscape.png)
 
@@ -270,7 +270,7 @@ Ba loại luật nhóm không đưa vào bảng, dù chúng xếp hạng cao:
 - **Recall@K:** số món đoán đúng chia cho số món bị giấu.
 - **F1@K:** trung bình điều hoà của precision và recall, tính theo từng đơn rồi lấy trung bình.
 
-Cấu hình được chọn trên 50.000 đơn của `valid`: ngưỡng support 0,01%, điểm của mỗi món là tổng của confidence × √lift trên các luật khớp. Phần này dùng mọi luật có lift lớn hơn 1, không chỉ các luật đã lọc ở mục 5. Tập `test` chỉ dùng cho bảng dưới đây.
+Cấu hình được chọn trên 50.000 đơn của `valid`: ngưỡng support 0,01%, điểm của mỗi món là tổng của confidence × √lift trên các luật khớp. Phần này dùng mọi luật có lift lớn hơn 1, không chỉ các luật đã lọc ở mục 5. Tập `test` không tham gia vào việc chọn cấu hình.
 
 **Bảng 6. Kết quả trên 124.355 đơn của tập `test`**
 
