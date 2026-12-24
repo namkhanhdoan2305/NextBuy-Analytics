@@ -21,6 +21,11 @@ max_len = 3          # itemset size limit, so rules have at most 2 items on the 
 max_consequent = 1   # items on the right of a rule
 top = 20             # rules printed per level, by lift
 
+[combos]  # python -m src.experiments.combos, after rules
+min_lift = 2.0        # the products are bought together at least twice as often as by chance
+top = 15              # combos suggested
+max_per_product = 2   # suggested combos one product may appear in
+
 [evaluation]  # RQ3: python -m src.experiments.evaluate
 algorithm = "fpgrowth"
 # Share of each basket, in add-to-cart order, shown to the recommender. The rest is hidden

@@ -7,7 +7,7 @@ import pytest
 
 from src.algorithms import available, load
 from src.algorithms.fpgrowth import fpgrowth
-from src.experiments import benchmark, evaluate, rules
+from src.experiments import benchmark, combos, evaluate, rules
 from src.experiments.evaluate import RuleRecommender, Score, Setting, cart_orders, choose, pad, popularity, split
 from src.experiments.rules import Rule, generate_rules
 
@@ -100,6 +100,50 @@ def test_rules_run(cache, tmp_path):
     assert len(listed) == summary[0]["rules"] > 0
     assert listed[0]["antecedent"].startswith("aisle ")
     assert all(float(r["confidence"]) >= 0.2 for r in listed)
+
+
+# --- Combos ---------------------------------------------------------------------------------------
+
+
+def rule(left, right, confidence, lift):
+    return Rule(frozenset(left), frozenset(right), 5, 0.1, confidence, lift)
+
+
+def test_combos_cross_aisle():
+    aisles = {1: 10, 2: 10, 3: 20, 4: 30, 5: 99}
+    good, trio = rule({1}, {3}, 0.5, 3), rule({1, 3}, {4}, 0.5, 3)
+    flavours, half, unknown = rule({1}, {2}, 0.5, 70), rule({1, 3}, {2}, 0.5, 70), rule({1}, {5}, 0.5, 3)
+    assert combos.cross_aisle([flavours, good, half, trio, unknown], aisles, {99}) == [good, trio]
+
+
+def test_combos_redundant_and_one_per_set():
+    pair, back = rule({1}, {3}, 0.4, 3), rule({3}, {1}, 0.6, 3)
+    same, better = rule({1, 2}, {3}, 0.4, 3), rule({1, 4}, {3}, 0.7, 5)
+    kept = combos.drop_redundant([pair, back, same, better])
+    assert kept == [pair, back, better]  # adding 2 does not raise the confidence, adding 4 does
+    assert combos.one_per_set(kept) == [better, back]
+
+
+def test_combos_suggest_limits_each_product():
+    ordered = [rule({1}, {2}, 0.5, 9), rule({1}, {3}, 0.5, 8), rule({1}, {4}, 0.5, 7), rule({5}, {6}, 0.5, 6)]
+    assert combos.suggest(ordered, 10, 2) == [ordered[0], ordered[1], ordered[3]]
+    assert combos.suggest(ordered, 1, 2) == ordered[:1]
+
+
+def test_combos_run(cache, tmp_path):
+    out = tmp_path / "out"
+    rules.run(cache, out, {"algorithm": "fpgrowth", "min_support": {"product": 0.01}, "min_confidence": 0.1,
+                           "max_len": 3, "max_consequent": 1, "top": 0}, ["product"])
+    rows = combos.run(cache, out, tmp_path / "combos", {"min_lift": 1.1, "top": 3, "max_per_product": 1}, ["aisle 6"])
+    listed = read_csv(tmp_path / "combos" / "combos.csv")
+    assert len(listed) == len(rows) > 3
+    assert 1 <= sum(r["suggested"] for r in rows) <= 3
+    for r in rows:
+        used = r["buy_aisles"].split(" + ") + r["add_aisles"].split(" + ")
+        assert len(set(used)) == len(used) == r["size"] and "aisle 6" not in used
+        assert r["lift"] >= 1.1
+    with pytest.raises(FileNotFoundError, match="--rules"):
+        combos.run(cache, tmp_path, out, {}, [])
 
 
 # --- RQ3: evaluation -----------------------------------------------------------------------------

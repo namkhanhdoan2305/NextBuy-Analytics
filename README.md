@@ -72,6 +72,7 @@ After preprocessing, from the repository root. Settings are in `configs/experime
 python -m src.experiments.benchmark --pilot   # quick check: smallest sample, one repeat
 python -m src.experiments.benchmark           # RQ1
 python -m src.experiments.rules               # RQ2
+python -m src.experiments.combos              # combo suggestions, from the RQ2 rules
 python -m src.experiments.evaluate            # RQ3
 ```
 Each writes CSV files to `results/experiments` (`--output` to change it):
@@ -80,12 +81,15 @@ Each writes CSV files to `results/experiments` (`--output` to change it):
 |---|---|---|
 | `benchmark` | `benchmark.csv`, `benchmark_summary.csv` | Runtime and peak memory per algorithm, level, sample size and `min_support` |
 | `rules` | `rules_{level}.csv`, `itemsets_{level}.csv`, `rules_summary.csv` | Rules from `mine` with support, confidence and lift, with names |
+| `combos` | `combos.csv` | Product rules that join different aisles, one per set of products, with the suggested ones marked |
 | `evaluate` | `evaluation_valid.csv`, `evaluation_test.csv` | Hit, precision and recall@K of rule-based recommendations against a popularity baseline |
 
 Notes:
 - `benchmark` runs each measurement in a fresh process, kills it after `timeout_seconds`, and
   then skips larger samples and lower supports for that algorithm. Memory is measured on Linux
   only. It warns if two algorithms find different numbers of itemsets on the same input.
+- `combos` reads `rules_product.csv` from `--output`, or from `--rules` if given. An aisle is only
+  a proxy for the kind of product, so check the suggested combos by hand.
 - `evaluate` shows the first half of each basket in cart order and hides the rest. It chooses
   the rule thresholds (support, confidence, lift) and the way rules are scored (best rule or
   sum of rules, weighted by lift or not) on `valid`, then runs `test` once with those choices.
